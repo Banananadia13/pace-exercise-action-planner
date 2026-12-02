@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PACE Exercise Action Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: brand bar, step rail left, working canvas centre, reasoning prompts right. PACE navy + orange. */
+  --brand: #16365c; --brand-ink: #ffffff;
+  --accent: #e5742a; --heading: #16365c;
+  --bg: #f2f4f7; --surface: #ffffff; --soft: #eaeff5; --line: #d6dee7;
+  --ink: #15212f; --muted: #5b6b7c;
+  --good: #2e8b57; --warn: #c98300; --bad: #c0392b;
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --body: 'Barlow', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --r: 10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand: #0f2744; --accent: #f08a45; --heading: #a9c8ec;
+    --bg: #0d1520; --surface: #152130; --soft: #1c2b3d; --line: #2a3b4f;
+    --ink: #e6edf4; --muted: #9bb0c4; --good: #4cb07a; --warn: #e0a634; --bad: #e0675a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --brand: #0f2744; --accent: #f08a45; --heading: #a9c8ec;
+  --bg: #0d1520; --surface: #152130; --soft: #1c2b3d; --line: #2a3b4f;
+  --ink: #e6edf4; --muted: #9bb0c4; --good: #4cb07a; --warn: #e0a634; --bad: #e0675a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { font-family: var(--display); color: var(--heading); margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h2 { font-size: 34px; line-height: 1.05; font-weight: 700; }
+h3 { font-size: 21px; font-weight: 600; margin-bottom: 8px; }
+h4 { font-size: 17px; font-weight: 600; }
+a { color: var(--accent); }
+p { margin: 0 0 8px; }
+small, .small { font-size: 13px; } .tiny { font-size: 12px; }
+.muted { color: var(--muted); }
+.tnum { font-variant-numeric: tabular-nums; }
+.eyebrow { font: 600 12px/1.2 var(--body); letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* top bar */
+.topbar { background: var(--brand); color: var(--brand-ink); display: flex; align-items: center; gap: 16px; padding: 10px 20px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font: 700 24px/1 var(--display); letter-spacing: .02em; }
+.brand span { font: 600 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+#caseTag .pill { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
+.topbar .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.topbar .btn.ghost { color: #fff; border-color: rgba(255,255,255,.35); background: transparent; }
+.topbar .btn.ghost:hover { background: rgba(255,255,255,.1); }
+
+/* layout */
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 270px; gap: 22px; padding: 20px; max-width: 1560px; margin: 0 auto; align-items: start; }
+#rail { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.step { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: var(--r); text-decoration: none; color: var(--ink); border: 1px solid transparent; }
+.step:hover { background: var(--surface); border-color: var(--line); }
+.step .num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--body); background: var(--soft); color: var(--muted); border: 1.5px solid var(--line); }
+.step.done .num { background: var(--good); color: #fff; border-color: var(--good); }
+.step.cur { background: var(--surface); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+.step.cur .num { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+.step.cur.done .num { background: var(--good); color: #fff; border-color: var(--good); }
+.step b { display: block; font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+.step small { color: var(--muted); font-size: 12.5px; line-height: 1.3; display: block; }
+main { min-width: 0; }
+#ribbon { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--r); padding: 12px 16px; margin-bottom: 18px; }
+#ribbon .flag { color: var(--heading); flex: none; }
+#ribbon p { margin: 2px 0 0; font-weight: 500; }
+.rb-text { flex: 1; min-width: 0; }
+.step-head { margin-bottom: 10px; }
+.lede { font-size: 16.5px; max-width: 70ch; color: var(--ink); margin-bottom: 16px; }
+aside#prompts { position: sticky; top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; font-size: 14px; }
+aside h3 { font-size: 18px; margin-top: 4px; }
+aside h3 + ul, aside h3 + ol { margin-top: 0; }
+aside ul, aside ol { padding-left: 18px; margin: 0 0 16px; }
+aside li { margin-bottom: 7px; }
+.tl { list-style: none; padding: 0 !important; }
+.tl li { display: flex; gap: 8px; align-items: baseline; }
+.tl li i { color: var(--muted); font-style: normal; display: block; }
+.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.r { background: var(--bad); } .dot.a { background: var(--warn); } .dot.g { background: var(--good); }
+
+/* cards and fields */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; margin-bottom: 16px; }
+.card.soft { background: var(--soft); }
+.grid { display: grid; gap: 12px 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mt { margin-top: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
+.lab { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: -2px; }
+input, textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; }
+input:focus, textarea:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+textarea { resize: vertical; }
+input[type=range] { padding: 0; border: 0; accent-color: var(--accent); box-shadow: none; height: 28px; }
+output { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.field.xs { max-width: 110px; }
+.static { margin: 6px 0 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.empty { color: var(--muted); font-style: italic; }
+.note { padding: 9px 12px; border-radius: 8px; font-size: 14px; margin: 6px 0 0; }
+.note.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); border-left: 3px solid var(--warn); }
+.note.good { background: color-mix(in srgb, var(--good) 13%, transparent); border-left: 3px solid var(--good); }
+details.more { margin-top: 8px; }
+details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+
+/* buttons */
+.btn { font: 600 14px/1 var(--body); border-radius: 8px; padding: 10px 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { background: transparent; }
+.btn.on { background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); border-color: var(--c, var(--accent)); }
+.btn.sm { padding: 7px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn.armed { background: var(--bad) !important; border-color: var(--bad) !important; color: #fff !important; }
+.icon-btn { border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; padding: 6px 8px; border-radius: 6px; align-self: flex-start; }
+.icon-btn:hover { background: var(--soft); color: var(--bad); }
+.icon-btn[disabled] { opacity: .3; }
+.pager { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 30px; flex-wrap: wrap; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.claude-only { display: none !important; }
+body.has-claude .claude-only { display: revert !important; }
+body.has-claude .btn.claude-only { display: inline-flex !important; }
+
+/* chips, toggles, pills */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tog { font: 500 14px/1.2 var(--body); padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
+.tog:hover { border-color: var(--accent); }
+.tog.on { background: var(--heading); border-color: var(--heading); color: var(--surface); }
+.tog.add { border-style: dashed; color: var(--muted); }
+.tog.add small { display: block; font-size: 11.5px; opacity: .8; }
+.tog.add:hover { color: var(--ink); }
+.pill { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/1 var(--body); padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); white-space: nowrap; }
+.pill.ex { background: color-mix(in srgb, var(--accent) 22%, transparent) !important; border-color: var(--accent) !important; }
+.pill.q-good, .pill.s-ontrack { background: color-mix(in srgb, var(--good) 16%, transparent); border-color: var(--good); color: var(--ink); }
+.pill.q-mid, .pill.s-tight { background: color-mix(in srgb, var(--warn) 16%, transparent); border-color: var(--warn); color: var(--ink); }
+.pill.s-stretch { background: color-mix(in srgb, var(--warn) 22%, transparent); border-color: var(--warn); color: var(--ink); }
+.pill.q-low, .pill.s-off { background: color-mix(in srgb, var(--bad) 15%, transparent); border-color: var(--bad); color: var(--ink); }
+.pill.sug { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); }
+.chip { display: inline-block; font: 600 12px/1 var(--body); padding: 4px 8px; border-radius: 5px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--ink); border-left: 3px solid var(--c); white-space: nowrap; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: 600 14px/1.2 var(--body); padding: 9px 13px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
+.seg button small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* finish line */
+.split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.split.narrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.split.wide-left { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.stack { display: flex; flex-direction: column; }
+.postcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; margin-bottom: 16px; position: relative; overflow: hidden; }
+.postcard::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 6px; background: repeating-linear-gradient(90deg, var(--ink) 0 12px, var(--surface) 12px 24px); opacity: .85; }
+.pc-top { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.pc-top .flag { color: var(--heading); }
+.pc-top .pill { margin-left: auto; }
+.pc-stmt { font: 600 22px/1.3 var(--display); color: var(--heading); margin-bottom: 10px; }
+.pc-stmt.sm { font-size: 19px; }
+.pc-measure { font-size: 14px; background: var(--soft); padding: 8px 10px; border-radius: 8px; }
+.meter { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 12px 0; }
+.meter span { height: 8px; border-radius: 4px; background: var(--soft); border: 1px solid var(--line); }
+.meter span.ok { background: var(--good); border-color: var(--good); }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.checks li { display: flex; gap: 8px; font-size: 14px; }
+.checks small { display: block; color: var(--muted); }
+.tick { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.checks li.ok .tick { background: var(--good); color: #fff; }
+.checks li.no .tick { background: color-mix(in srgb, var(--warn) 25%, transparent); color: var(--ink); border: 1px solid var(--warn); }
+.vv-row { display: grid; grid-template-columns: 68px 1fr; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.vv-row:last-child { border: 0; } .vv-row p { margin: 0; font-size: 14.5px; }
+
+/* demands / adaptations */
+.needs { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.needs li { display: grid; grid-template-columns: 200px 1fr; gap: 2px 14px; align-items: center; }
+.needs .bar { grid-row: span 2; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--c) var(--w), var(--soft) var(--w)); border: 1px solid var(--line); order: 2; }
+.needs b { order: 1; } .needs small { order: 3; grid-column: 1 / -1; color: var(--muted); }
+.adapt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.adapt { border: 1.5px solid var(--line); border-top: 5px solid var(--c); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.adapt.primary { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.adapt.secondary { border-color: var(--c); }
+.adapt header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.adapt h4 { color: var(--ink); }
+.adapt p { margin: 0; }
+.adapt dl { display: grid; grid-template-columns: 92px 1fr; gap: 3px 8px; margin: 2px 0; font-size: 13px; }
+.adapt dt { color: var(--muted); } .adapt dd { margin: 0; font-weight: 500; }
+.adapt-btns { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
+.adapt .btn.primary { background: var(--c); border-color: var(--c); }
+
+/* exercises */
+.ex-list { display: flex; flex-direction: column; }
+.ex-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.ex-head h3 { margin: 0; } .ex-head h3 small { display: block; font: 500 13px var(--body); color: var(--muted); }
+.ex-head .grow { flex: 1; margin: 0; }
+.badge { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--heading); color: var(--surface); font: 700 14px/1 var(--body); }
+.ladder { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 5px; }
+.ladder button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; }
+.ladder button:hover { border-color: var(--accent); }
+.ladder .lv { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--soft); }
+.ladder .lt { flex: 1; font-size: 14px; font-weight: 500; line-height: 1.25; }
+.ladder .lt small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.ladder .fl { color: var(--accent); flex: none; }
+.ladder button.past .lv { background: color-mix(in srgb, var(--good) 30%, transparent); }
+.ladder button.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ladder button.now .lv { background: var(--accent); color: #fff; }
+.ladder button.tgt { border-style: dashed; border-color: var(--accent); }
+.gap { margin-top: 4px; }
+.gap-bar { height: 12px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); overflow: hidden; }
+.gap-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--heading), var(--accent)); }
+.gap-lab { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-top: 4px; color: var(--muted); flex-wrap: wrap; }
+.gap-lab b { color: var(--ink); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font: 600 12.5px/1.2 var(--body); letter-spacing: .03em; text-transform: uppercase; color: var(--muted); padding: 8px; border-bottom: 2px solid var(--line); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ocm input, table.ocm select { padding: 6px 8px; }
+table.ocm input.xs { width: 70px; }
+.pairs { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 10px; align-items: start; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.pair.life { grid-template-columns: 90px 1.5fr 1fr auto; }
+.pair .field { margin: 0; }
+
+/* bridge */
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mode-card { text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r); padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.mode-card b { font: 600 19px/1.1 var(--display); color: var(--heading); }
+.mode-card span { font-size: 14px; color: var(--muted); }
+.mode-card small { position: absolute; top: 10px; right: 12px; font-weight: 600; color: var(--muted); }
+.mode-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.blocks { display: flex; flex-direction: column; gap: 8px; }
+.blk { display: grid; grid-template-columns: auto 1fr 110px auto; gap: 10px; align-items: end; border-left: 4px solid var(--c); padding-left: 10px; }
+.blk .field { margin: 0; } .blk .badge { align-self: center; background: var(--c); }
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; border-left: 5px solid var(--good); }
+.verdict.warn { border-left-color: var(--warn); }
+.verdict .big b { display: block; font: 700 46px/1 var(--display); color: var(--heading); margin: 4px 0; }
+.verdict .big small { color: var(--muted); display: block; max-width: 30ch; }
+.chart-wrap { overflow-x: auto; }
+.chart { width: 100%; min-width: 640px; height: auto; display: block; font-family: var(--body); }
+.feas { display: flex; flex-direction: column; }
+.feas-row { display: grid; grid-template-columns: 1.6fr 1fr .8fr 1.5fr; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.feas-row:last-child { border: 0; }
+.feas-row small { display: block; color: var(--muted); font-size: 12.5px; }
+.feas-row .smart { margin-top: 4px; }
+
+/* plan */
+.summary .sum-grid { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; margin-bottom: 10px; }
+.sum-stats { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; }
+.sum-stats div { background: var(--soft); border-radius: 8px; padding: 8px 12px; }
+.sum-stats small { display: block; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+.sum-stats b { font: 700 22px/1 var(--display); color: var(--heading); }
+.block { border-top: 5px solid var(--c); }
+.blk-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
+.blk-head h3 { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 18px; }
+.mc { display: flex; gap: 14px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+.mc input, .close input { width: 62px; padding: 5px 7px; margin: 0 3px 0 6px; text-align: center; display: inline-block; }
+.smart { background: var(--soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.smart .goal { font: 600 18px/1.3 var(--display); color: var(--heading); margin: 2px 0 0; }
+table.plan td { font-size: 13.5px; min-width: 90px; }
+table.plan td:nth-child(2) { min-width: 200px; }
+table.plan td:last-child { min-width: 180px; }
+table.plan .ord { min-width: 74px; }
+table.plan .ord small { display: block; color: var(--muted); font-size: 11.5px; }
+table.plan tr.g-prep td { color: var(--muted); }
+table.plan .strong { font-weight: 700; display: block; }
+table.plan .sub { display: block; color: var(--muted); margin: 2px 0 4px; }
+.ed { border-radius: 4px; padding: 1px 3px; margin: -1px -3px; outline: none; cursor: text; }
+.ed:hover { background: var(--soft); }
+.ed:focus { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+.ed.edited { box-shadow: inset 0 -2px 0 var(--accent); }
+.chaos { margin-top: 14px; }
+.chaos h4 { color: var(--accent); margin-bottom: 4px; }
+.close { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-weight: 600; }
+table.weeks th, table.weeks td { text-align: center; padding: 6px 4px; font-size: 13px; min-width: 40px; }
+table.weeks th small { display: block; font-size: 10.5px; color: var(--muted); text-transform: none; letter-spacing: 0; }
+table.weeks tbody th { text-align: left; text-transform: none; letter-spacing: 0; color: var(--ink); font-size: 13.5px; min-width: 170px; }
+table.weeks tbody th small { display: inline; margin-left: 4px; }
+.w-deload { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.w-reduced { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.w-off { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+th.w-test { background: var(--accent); color: #fff; } th.w-test small { color: #fff; }
+td.w-test { font-weight: 700; }
+.coach h4 { margin-top: 10px; font-size: 15px; color: var(--ink); }
+.coach ul { padding-left: 18px; margin: 4px 0; font-size: 14px; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 8px; font-weight: 500; z-index: 10; max-width: 90vw; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+
+
+
+/* regression chain */
+.stairs { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.rung { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--surface); margin-left: calc(var(--d, 0) * 10px); }
+.rung.top { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.rung.today { border-color: var(--heading); border-style: dashed; }
+.rg-ic { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--soft); color: var(--heading); }
+.rung.top .rg-ic { background: none; color: var(--accent); }
+.rg-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.rg-body b { font-size: 14.5px; } .rg-body small { color: var(--muted); }
+.rg-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rg-top .icon-btn { margin-left: auto; padding: 2px 6px; }
+.chg { font: 600 11.5px/1 var(--body); padding: 4px 7px; border-radius: 5px; background: var(--soft); color: var(--ink); border: 1px solid var(--line); }
+.chg.fin { background: var(--accent); color: #fff; border-color: var(--accent); align-self: flex-start; }
+.chg.tdy { background: var(--heading); color: var(--surface); border-color: var(--heading); }
+.rg-desc { padding: 6px 8px; font-size: 14px; }
+.rg-fields { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.rg-fields label { display: flex; align-items: center; gap: 5px; }
+.rg-fields input { width: 76px; padding: 5px 7px; } .rg-fields select { width: 210px; padding: 5px 7px; font-size: 13px; }
+.regress { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.regress .lab { display: block; margin-bottom: 6px; }
+.mt-s { margin-top: 8px; }
+.chain-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.chain-sum div { background: var(--soft); border-radius: 8px; padding: 7px 9px; }
+.chain-sum small { display: block; color: var(--muted); font-size: 11.5px; }
+.chain-sum b { font: 700 19px/1.1 var(--display); color: var(--heading); }
+.range-in { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+.range-in input { width: 80px; }
+.steps-list { display: flex; flex-direction: column; gap: 12px; }
+.sl-row { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.sl-row:last-child { border: 0; }
+.sl-name { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+ol.sl { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+ol.sl li { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 13px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+ol.sl li small { color: var(--muted); font-weight: 600; }
+ol.sl li.top { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+ol.sl li.miss { border-style: dashed; opacity: .75; }
+
+/* movement confidence */
+.tickbox { display: inline-flex; align-items: center; gap: 8px; font: 500 14px/1.2 var(--body); color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; padding: 7px 11px; cursor: pointer; text-align: left; }
+.tickbox .box { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 2px solid var(--muted); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.tickbox.on { border-color: #b0527a; background: color-mix(in srgb, #b0527a 12%, var(--surface)); }
+.tickbox.on .box { background: #b0527a; border-color: #b0527a; color: #fff; }
+.tickbox:hover { border-color: #b0527a; }
+.fear-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--line); }
+.fear-row .field { margin: 0; }
+.field.xs-wide { max-width: 260px; }
+.fear-box { margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px dashed var(--line); }
+.fear-box.on { border: 1.5px solid #b0527a; background: color-mix(in srgb, #b0527a 6%, transparent); }
+.fear-box .grid { margin-top: 10px; }
+.row-fear { margin-top: 6px; }
+.row-fear .tickbox { font-size: 12px; padding: 4px 8px; gap: 6px; }
+.row-fear .tickbox .box { width: 14px; height: 14px; font-size: 10px; }
+table.plan tr.g-exposure td { background: color-mix(in srgb, #b0527a 8%, transparent); }
+.note.bad { background: color-mix(in srgb, var(--bad) 13%, transparent); border-left: 3px solid var(--bad); }
+.card.pain { border-top: 5px solid #b0527a; }
+.ref3 { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 16px; }
+.ref3 h4 { font-size: 16px; margin-bottom: 6px; }
+.qa { margin: 0; font-size: 13.5px; } .qa dt { font-weight: 700; color: #b0527a; margin-top: 6px; } .qa dd { margin: 0; }
+table.ref td { font-size: 13px; padding: 6px; }
+details.menu { position: relative; }
+details.menu summary { list-style: none; cursor: pointer; } details.menu summary::-webkit-details-marker { display: none; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; z-index: 5; min-width: 290px; display: flex; flex-direction: column; }
+.menu-list button { text-align: left; font: 500 14px/1.3 var(--body); color: var(--ink); background: none; border: 0; padding: 9px 10px; border-radius: 6px; cursor: pointer; }
+.menu-list button:hover { background: var(--soft); }
+@media (max-width: 1100px) { .ref3 { grid-template-columns: 1fr; } }
+@media (max-width: 1240px) {
+  .app { grid-template-columns: 220px minmax(0, 1fr); }
+  aside#prompts { grid-column: 2; position: static; }
+}
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; gap: 12px; }
+  #rail { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .step { flex: none; } .step small { display: none; }
+  aside#prompts { grid-column: 1; }
+  .split, .split.narrow, .split.wide-left, .g2, .g3, .g4, .mode { grid-template-columns: minmax(0, 1fr); }
+  .feas-row { grid-template-columns: 1fr 1fr; }
+  .pair, .pair.life { grid-template-columns: 1fr; }
+  .verdict { grid-template-columns: 1fr; }
+  .needs li { grid-template-columns: 1fr; }
+  .summary .sum-grid { grid-template-columns: 1fr; }
+  h2 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span>PACE Health</span><b>Exercise Action Planner</b></div>
+  <div id="caseTag"></div>
+  <div class="actions">
+    <details class="menu"><summary class="btn ghost sm">Load example</summary><div class="menu-list"><button type="button" data-act="example">Knee OA: carrying a grandchild upstairs</button><button type="button" data-act="example" data-v="pain">Persistent low back pain: lifting again</button></div></details>
+    <button type="button" class="btn ghost sm" data-act="newCase">New case</button>
+    <button type="button" class="btn ghost sm" data-act="openCase">Open case file</button>
+    <button type="button" class="btn ghost sm" data-act="saveCase">Save case file</button>
+    <button type="button" class="btn primary sm" data-act="pdf">Export PDF</button>
+  </div>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</header>
+<div class="app">
+  <nav id="rail" aria-label="Planning steps"></nav>
+  <main>
+    <div id="ribbon"></div>
+    <div id="stage"></div>
+  </main>
+  <aside id="prompts" aria-label="Reasoning prompts"></aside>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+/* ===== PACE Exercise Action Planner — pure logic (no DOM) ===== */
+const STAGES = [
+  'Movement with assistance',
+  'Movement with no assistance',
+  'Load on eccentric',
+  'Load on eccentric + isometric',
+  'Load on eccentric, isometric + concentric',
+  'Add speed / plyometric'
+];
+
+const PATTERNS = {
+  lb_push:  { label: 'Lower body push (squat)', group: 'Main lifts', role: 'main', ladder: ['Sit-to-stand with hand support', 'Bodyweight box squat', 'Goblet box squat, 3 s lower', 'Goblet squat, 3 s lower + 2 s pause', 'Goblet / front squat, full tempo', 'Squat jump or speed squat'] },
+  lb_pull:  { label: 'Lower body pull (hinge)', group: 'Main lifts', role: 'main', ladder: ['Supported hip hinge with dowel', 'Bodyweight hinge to box', 'KB deadlift from blocks, 3 s lower', 'KB deadlift, 3 s lower + pause below knee', 'KB / trap-bar deadlift from floor', 'Kettlebell swing'] },
+  h_push:   { label: 'Horizontal push', group: 'Main lifts', role: 'main', ladder: ['Wall push-up', 'Incline bench push-up', 'DB floor press, 3 s lower', 'DB floor press, 3 s lower + pause', 'DB bench press', 'Med ball chest pass'] },
+  h_pull:   { label: 'Horizontal pull', group: 'Main lifts', role: 'main', ladder: ['Band row, seated with support', 'High-angle TRX row', 'Seated cable row, 3 s return', 'Cable row, 2 s hold + 3 s return', 'Single-arm DB row', 'Explosive band row'] },
+  v_push:   { label: 'Vertical push', group: 'Main lifts', role: 'main', ladder: ['Wall slide with support', 'Half-kneel landmine press, light', 'Landmine press, 3 s lower', 'Landmine press, pause + 3 s lower', 'DB shoulder press', 'Push press / overhead med ball throw'] },
+  v_pull:   { label: 'Vertical pull', group: 'Main lifts', role: 'main', ladder: ['Band-assisted pulldown', 'Light lat pulldown', 'Lat pulldown, 3 s return', 'Lat pulldown, hold + 3 s return', 'Lat pulldown / assisted chin-up', 'Fast pulldown / med ball slam'] },
+  sl_push:  { label: 'Single-leg push (step / lunge)', group: 'Accessory lifts', role: 'accessory', ladder: ['Step-up holding rail', 'Step-up, no support', 'Step-down, 3 s lower', 'Split squat, 3 s lower + pause', 'Loaded step-up / split squat', 'Step-up drive / split jump'] },
+  sl_pull:  { label: 'Single-leg pull', group: 'Accessory lifts', role: 'accessory', ladder: ['Single-leg RDL, hand on wall', 'Kickstand RDL', 'Single-leg RDL, 3 s lower', 'Single-leg RDL, 3 s lower + pause', 'Loaded single-leg RDL', 'Single-leg hop / bound'] },
+  brace:    { label: 'Abdominal brace', group: 'Accessory lifts', role: 'accessory', ladder: ['Supported dead bug', 'Dead bug', 'Side plank from knees', 'Plank / side plank holds', 'Loaded dead bug / long-lever plank', 'Med ball slam with brace'] },
+  anti_rot: { label: 'Anti-rotation', group: 'Accessory lifts', role: 'accessory', ladder: ['Half-kneel Pallof hold', 'Standing Pallof press', 'Pallof press, 3 s return', 'Pallof press + hold, split stance', 'Pallof walkout', 'Reactive band perturbation'] },
+  carry:    { label: 'Loaded carry', group: 'Accessory lifts', role: 'accessory', ladder: ['Walk with trolley / light bag', 'Two-hand light carry 10 m', "Farmer's carry", 'Suitcase (one-side) carry', 'Carry up and down steps', 'Carry with turns / uneven ground'] },
+  floor:    { label: 'Floor transfer / get-up', group: 'Accessory lifts', role: 'accessory', ladder: ['Floor to stand using a chair', 'Half-kneel to stand, supported', 'Half-kneel to stand, no support', 'Floor to stand via half-kneel', 'Floor to stand holding a light load', 'Fast get-up / Turkish get-up'] },
+  power_lb: { label: 'Lower body power', group: 'Power', role: 'power', ladder: ['Fast sit-to-stand, hands assisted', 'Fast sit-to-stand', 'Box squat to calf raise', 'Snap-down to stick landing', 'Box jump / step-up drive', 'Countermovement or repeat jumps'] },
+  power_ub: { label: 'Upper body power', group: 'Power', role: 'power', ladder: ['Fast wall push-off', 'Fast incline push-up', 'Med ball chest pass, light', 'Med ball chest pass, heavier', 'Med ball overhead throw', 'Plyometric push-up'] },
+  power_rot:{ label: 'Rotational power', group: 'Power', role: 'power', ladder: ['Half-kneel cable chop, slow', 'Standing cable chop', 'Cable woodchop, controlled', 'Cable woodchop, fast', 'Med ball rotational scoop toss', 'Med ball rotational throw with step'] },
+  agility:  { label: 'Agility / change of direction', group: 'Power', role: 'power', ladder: ['Multidirectional stepping, supported', 'Side-step and cross-over, slow', 'Ladder drills, slow', 'Ladder drills, fast', 'Reactive cone taps', 'Reactive direction change to a cue'] },
+  bal_static:  { label: 'Static balance', group: 'Balance', role: 'balance', ladder: ['Narrow stance, hand on bench', 'Narrow stance, no support', 'Tandem stance', 'Single-leg stance', 'Single-leg stance, eyes closed / foam', 'Single-leg stance + head turns / catch'] },
+  bal_dynamic: { label: 'Dynamic balance', group: 'Balance', role: 'balance', ladder: ['Weight shifts with support', 'Tandem walk with support', 'Tandem walk', 'Walking with head turns', 'Obstacle / uneven-surface walk', 'Reactive stepping / perturbations'] },
+  bal_dual:    { label: 'Balance + dual task', group: 'Balance', role: 'balance', ladder: ['Stance + counting, supported', 'Stance + counting', 'Tandem stance + cognitive task', 'Walking + conversation', 'Walking + carrying + task', 'Reactive stepping + cognitive task'] },
+  cond_aero:   { label: 'Aerobic conditioning (walk / bike / swim)', group: 'Conditioning', role: 'conditioning', ladder: ['Intermittent walk with rests', 'Continuous flat walk', 'Walk with gradient', 'Brisk walk / bike', 'Hill or stair intervals', 'Jog-walk intervals'] },
+  cond_int:    { label: 'Interval conditioning', group: 'Conditioning', role: 'conditioning', ladder: ['Bike intervals, short', 'Bike intervals, longer', 'Rower / ski intervals', 'Mixed circuit intervals', 'Sport-specific intervals', 'Game-speed repeated efforts'] },
+  other:       { label: 'Other / task-specific', group: 'Other', role: 'accessory', ladder: null }
+};
+
+const ROLE_ORDER = { power: 0, main: 1, exposure: 1.5, balance: 2, accessory: 3, conditioning: 4 };
+const ROLE_LABEL = { power: 'Power / speed', main: 'Main set', balance: 'Balance', accessory: 'Accessory set', conditioning: 'Metabolic conditioning', exposure: 'Graded exposure' };
+
+/* Galpin's nine adaptations (skill folded into the movement progression steps) + PACE balance */
+const ADAPT = {
+  speed: { name: 'Speed', color: '#c99a0c', kind: 'sets', resist: true, minWeeks: 4,
+    what: 'Moving the body or a light object as fast as possible.',
+    intensity: () => 'Maximal intent, bodyweight or <30% 1RM', reps: () => '1–5 reps (≤10 s efforts)', sets: [3, 6],
+    rest: '2–5 min (full recovery)', freqMax: 3, freqText: '2–4x/wk', fatigue: 'Neural',
+    note: 'Quality over quantity. Stop the set when speed drops.' },
+  power: { name: 'Power', color: '#e5742a', kind: 'sets', resist: true, minWeeks: 4,
+    what: 'Force × speed: producing force quickly (reacting to a trip, a tennis serve).',
+    intensity: (ta) => ta === 'novice' ? 'Bodyweight / light med ball, maximal intent' : '30–60% 1RM, maximal intent', reps: () => '3–5 reps (stop when speed drops)', sets: [3, 5],
+    rest: '2–5 min', freqMax: 3, freqText: '2–3x/wk', fatigue: 'Neural',
+    note: 'Galpin 3-to-5 rule: 3–5 exercises, 3–5 sets, 3–5 reps, 3–5 min rest. Do it fresh, first in the session.' },
+  strength: { name: 'Strength', color: '#3f6fb5', kind: 'sets', resist: true, minWeeks: 6,
+    what: 'Maximal force production. Early gains are mostly neural (2–4 wks), structural gains follow.',
+    intensity: (ta) => ({ novice: 'RPE 7–8 (2–3 reps in reserve)', some: 'RPE 8 (≈80% 1RM)', experienced: 'RPE 8–9 (85%+ 1RM)' }[ta] || 'RPE 7–8'),
+    reps: (ta) => ({ novice: '6–8 reps', some: '4–6 reps', experienced: '3–5 reps' }[ta] || '6–8 reps'), sets: [3, 5],
+    rest: '2–5 min', freqMax: 3, freqText: '2–3x/wk per pattern', fatigue: 'Neural',
+    note: 'Heavy, close to (not at) failure, long rests. Increase load ~3%/wk.' },
+  hypertrophy: { name: 'Hypertrophy', color: '#8e5bb5', kind: 'sets', resist: true, minWeeks: 8,
+    what: 'Increasing muscle size. Driven by total weekly volume taken close to failure.',
+    intensity: (ta) => ta === 'novice' ? 'RPE 7–8 (2–3 reps in reserve)' : 'RPE 8–9 (1–2 reps in reserve)', reps: () => '8–15 reps (5–30 all work near failure)', sets: [2, 4],
+    rest: '1–3 min', freqMax: 3, freqText: '2–3x/wk per muscle; 10–20 hard sets/muscle/wk', fatigue: 'Peripheral',
+    note: 'Volume is the driver. Increase sets/reps 5–7%/wk. Measurable change from ~6–8 wks.' },
+  musc_end: { name: 'Muscular endurance', color: '#1f8a7f', kind: 'sets', resist: true, minWeeks: 4,
+    what: 'Repeating a movement for longer before local fatigue stops you.',
+    intensity: () => 'RPE 6–8, <60% 1RM', reps: () => '15–25 reps or 30–60 s', sets: [2, 4],
+    rest: '15–90 s', freqMax: 4, freqText: '2–4x/wk', fatigue: 'Peripheral / metabolic',
+    note: 'Short rests and higher reps. Progress reps/time before load.' },
+  anaerobic: { name: 'Anaerobic capacity', color: '#c0392b', kind: 'intervals', resist: false, minWeeks: 4,
+    what: 'Hard efforts lasting 30 s–2 min (a long rally, rushing for a bus).',
+    intensity: () => 'RPE 8–9 hard efforts', reps: () => '30 s–2 min efforts', sets: [4, 8],
+    rest: 'Work:rest 1:2–1:4', freqMax: 2, freqText: '1–2x/wk', fatigue: 'Metabolic',
+    note: 'Screen cardiometabolic risk first. Build an aerobic base before adding these.' },
+  vo2: { name: 'Aerobic power (VO₂max)', color: '#d1495b', kind: 'intervals', resist: false, minWeeks: 6,
+    what: 'Peak aerobic capacity: efforts lasting about 3–8 min.',
+    intensity: () => 'RPE 8 / 85–95% HRmax', reps: () => '3–5 min intervals', sets: [3, 5],
+    rest: 'Work:rest 1:1', freqMax: 2, freqText: '1–2x/wk', fatigue: 'Metabolic',
+    note: 'e.g. 4 × 4 min hard with 3–4 min easy. Screen cardiac risk first.' },
+  aerobic_base: { name: 'Aerobic capacity (long duration)', color: '#3a9d5d', kind: 'continuous', resist: false, minWeeks: 6,
+    what: 'Sustained low-to-moderate work for 30+ min (a round of golf, a day of sightseeing).',
+    intensity: () => 'Zone 2: RPE 3–4, can hold a conversation (≈60–70% HRmax)', reps: () => '20–60 min continuous', sets: [1, 1],
+    rest: 'Continuous', freqMax: 5, freqText: '3–5x/wk, 150+ min/wk', fatigue: 'Systemic',
+    note: 'Build duration ~5–10%/wk before intensity.' },
+  aerobic_int: { name: 'Aerobic intervals (walk–rest)', color: '#2f8f83', kind: 'accumulate', resist: false, minWeeks: 6,
+    what: 'Repeated bouts with rests to build total walking or cycling time when symptoms or fatigue limit continuous work (claudication, deconditioning, neuro fatigue).',
+    intensity: () => 'RPE 3–5, or until symptoms reach the agreed limit (e.g. moderate calf discomfort with claudication), then rest until they ease', reps: () => 'bouts of 2–10 min', sets: [3, 6],
+    rest: 'Seated rest until symptoms ease', freqMax: 5, freqText: '3+ days/wk', fatigue: 'Metabolic / systemic',
+    note: 'Progress total time first, then bout length, then speed or grade.' },
+  balance: { name: 'Balance & proprioception', color: '#5a7d9a', kind: 'sets', resist: false, minWeeks: 6,
+    what: 'Controlling the centre of mass over a changing base of support.',
+    intensity: () => 'Edge of stability: wobble but safe', reps: () => '20–60 s holds or 6–10 m walks', sets: [3, 5],
+    rest: '30–60 s', freqMax: 7, freqText: '3+ days/wk; ≥3 hrs/wk for falls prevention', fatigue: 'Neural',
+    note: 'Progress by narrowing the base, removing vision, unstable surfaces, then dual tasks.' },
+  confidence: { name: 'Movement confidence', color: '#b0527a', kind: 'sets', resist: true, minWeeks: 12,
+    what: 'Making movement less threatening through graded exposure while building capacity. Success = more capable, confident and less limited, even if some pain remains.',
+    intensity: () => 'RPE 4–6, building to 6–8', reps: () => '8–12 reps, building to 6–12', sets: [1, 4],
+    rest: '1–3 min, or as needed', freqMax: 3, freqText: '2–3x/wk + daily exposure practice', fatigue: 'Systemic / protective response',
+    note: 'Two progressions run together: physical capacity and protective responses. Pain-free exercise also works. Progress on the response, not the calendar.' }
+};
+const RESIST_IDS = ['strength', 'hypertrophy', 'musc_end', 'power', 'speed', 'confidence'];
+
+/* Graded exposure phases (illustrative ranges, scaled to program length) */
+const PHASES = [
+  { name: 'Establish baseline', upTo: 2 / 12, sets: '1–2', reps: '8–12 reps', rpe: 'RPE 4–6', exposure: 'Identify feared or avoided movements; record predictions and confidence. 2–3 achievable exposures per session.' },
+  { name: 'Build consistency', upTo: 4 / 12, sets: '2', reps: '8–12 reps', rpe: 'RPE 5–6', exposure: 'Repeat the meaningful movement 3–5 times; test one prediction; notice how the response varies.' },
+  { name: 'Progressive loading', upTo: 8 / 12, sets: '2–3', reps: '6–12 reps', rpe: 'RPE 6–7', exposure: 'Add load, range, speed or variety; reduce unnecessary guarding where appropriate.' },
+  { name: 'Generalise & build independence', upTo: 1, sets: '2–4', reps: '6–12 reps', rpe: 'RPE 6–8', exposure: 'Practise the real task in less controlled settings (distracted, at home, outdoors); client leads progression and flare plan.' }
+];
+function phaseIndex(frac) { for (let i = 0; i < PHASES.length; i++) if (frac <= PHASES[i].upTo + 1e-9) return i; return PHASES.length - 1; }
+/* pain traffic light: judged by how pain responds AS the movement is performed (no pain scores) */
+const TRAFFIC = [
+  ['g', 'Green', 'Tolerable, or pain eases as the movement is performed', 'Keep going and progress as planned.'],
+  ['a', 'Yellow', 'No change as the movement is performed', 'Keep going and monitor. Stay on this step.'],
+  ['r', 'Red', 'Pain gets worse as the movement is performed', 'Modify: regress one step (less load, range or speed) and reduce volume.']
+];
+const TRAFFIC_AFTER = 'Check the same way afterwards, later that day and the next morning.';
+const PROGRESS_RULES = [
+  ['Capacity and confidence improving, response manageable', 'Progress one training variable'],
+  ['Pain present, but function preserved and response familiar', 'May continue or progress cautiously'],
+  ['Repeated moderate flare-ups or delayed deterioration', 'Hold or reduce the dose; adjust frequency or movement demands'],
+  ['Substantial or prolonged loss of function after exercise', 'Reassess and modify the program'],
+  ['New concerning symptoms', 'Suspend that exercise and investigate as clinically indicated']
+];
+const DAY_TYPES = [
+  ['Good day', 'Complete the planned session. Consider a modest progression rather than doubling volume.'],
+  ['Day in between', 'Keep familiar activity and exposure; adjust volume or intensity as needed.'],
+  ['Difficult day', 'Keep manageable activities where appropriate; reduce demanding exposures, prioritise recovery, keep choice.']
+];
+const EXPOSURE_QS = [
+  ['Before', 'What do you think will happen if you do this? How confident are you (0–10)?'],
+  ['During', 'What did you actually notice? Was it as dangerous as expected? Could you move more freely than you thought?'],
+  ['After (24–48 h)', 'What happened later that day and the next? Did the feared outcome happen? What will you change next time?']
+];
+const AERO_IDS = ['aerobic_base', 'aerobic_int', 'vo2', 'anaerobic'];
+
+const DEMANDS = [
+  { id: 'lift_floor', label: 'Lift something from the floor', adapt: ['strength', 'hypertrophy'], ex: { name: 'Kettlebell deadlift', pattern: 'lb_pull', metric: 'kg' } },
+  { id: 'carry', label: 'Carry a load', adapt: ['strength', 'musc_end'], ex: { name: "Farmer's carry", pattern: 'carry', metric: 'kg' } },
+  { id: 'stairs', label: 'Stairs, steps or hills', adapt: ['strength', 'musc_end', 'aerobic_base'], ex: { name: 'Step-up', pattern: 'sl_push', metric: 'kg' } },
+  { id: 'sit_stand', label: 'Get up from a low chair or floor', adapt: ['strength', 'power'], ex: { name: 'Sit-to-stand', pattern: 'lb_push', metric: 'reps' } },
+  { id: 'floor', label: 'Get down to and up from the floor', adapt: ['strength', 'balance'], ex: { name: 'Floor to stand', pattern: 'floor', metric: 'reps' } },
+  { id: 'walk', label: 'Walk for a set time or distance', adapt: ['aerobic_base', 'musc_end'], ex: { name: 'Continuous walk', pattern: 'cond_aero', metric: 'min' } },
+  { id: 'run', label: 'Run or jog', adapt: ['aerobic_base', 'vo2', 'power'], ex: { name: 'Jog-walk intervals', pattern: 'cond_aero', metric: 'min' } },
+  { id: 'overhead', label: 'Reach or lift overhead', adapt: ['strength', 'musc_end'], ex: { name: 'DB shoulder press', pattern: 'v_push', metric: 'kg' } },
+  { id: 'push_pull', label: 'Push or pull objects', adapt: ['strength'], ex: { name: 'Single-arm DB row', pattern: 'h_pull', metric: 'kg' } },
+  { id: 'rotate', label: 'Rotate, swing or throw', adapt: ['power', 'strength'], ex: { name: 'Cable woodchop', pattern: 'power_rot', metric: 'kg' } },
+  { id: 'react', label: 'Quick direction change or reaction', adapt: ['power', 'speed', 'balance'], ex: { name: 'Reactive stepping drill', pattern: 'agility', metric: 'reps' } },
+  { id: 'jump', label: 'Jump or land', adapt: ['power', 'strength'], ex: { name: 'Box jump', pattern: 'power_lb', metric: 'cm' } },
+  { id: 'single_leg', label: 'Single-leg stance or uneven ground', adapt: ['balance', 'strength'], ex: { name: 'Single-leg stance', pattern: 'bal_static', metric: 's' } },
+  { id: 'dual_task', label: 'Balance while talking or carrying', adapt: ['balance'], ex: { name: 'Walking with a dual task', pattern: 'bal_dual', metric: 'm' } },
+  { id: 'repeat', label: 'Repeated efforts (a match, a shift, gardening)', adapt: ['musc_end', 'anaerobic', 'aerobic_base'], ex: { name: 'Work-capacity circuit', pattern: 'cond_int', metric: 'min' } },
+  { id: 'grip', label: 'Grip and hold', adapt: ['strength', 'musc_end'], ex: { name: 'Dead hang / grip hold', pattern: 'other', metric: 's' } },
+  { id: 'feared', label: 'Return to a feared or avoided activity', adapt: ['confidence', 'strength'], ex: { name: 'Hinge / lift from the floor', pattern: 'lb_pull', metric: 'kg' } }
+];
+
+const METRICS = {
+  kg:   { label: 'Load (kg)', unit: 'kg', lever: 'i', inc: 1 },
+  reps: { label: 'Reps', unit: 'reps', lever: 'v', inc: 1 },
+  s:    { label: 'Time (s)', unit: 's', lever: 'v', inc: 5 },
+  min:  { label: 'Duration (min)', unit: 'min', lever: 'v', inc: 2 },
+  m:    { label: 'Distance (m)', unit: 'm', lever: 'v', inc: 10 },
+  cm:   { label: 'Height (cm)', unit: 'cm', lever: 'i', inc: 2 }
+};
+
+const RATES = {
+  conservative: { label: 'Conservative', i: 0.02, v: 0.04, hold: 2, stageWeeks: 3, desc: 'Hold each jump for 2 weeks. High irritability, low confidence or flare-prone' },
+  standard:     { label: 'PACE standard', i: 0.03, v: 0.06, hold: 1, stageWeeks: 2, desc: 'Intensity +3%/wk, volume +5–7%/wk, or the next practical jump' },
+  assertive:    { label: 'Assertive', i: 0.05, v: 0.08, hold: 1, stageWeeks: 1, desc: 'Low irritability, good tolerance, fast early gains' }
+};
+/* training age scales the weekly % rule: new lifters adapt faster (mostly neural) */
+const TA_MULT = { novice: 1.5, some: 1, experienced: 0.75 };
+
+const BARRIER_LIB = [
+  { b: 'Symptom flare-up', s: 'Use the traffic light during each movement: green (tolerable or easing) = keep going and progress; yellow (no change) = keep going, stay on this step; red (getting worse) = regress one step and reduce volume. Book a check-in rather than stopping.' },
+  { b: 'Busy work weeks', s: 'Minimum effective dose: 2 × 20 min sessions covering the finish-line exercise and one accessory. Hold loads, keep the habit.' },
+  { b: 'Travel / holidays', s: 'Hotel or bodyweight session plan written in advance; daily walk target. Resume at the previous week’s load.' },
+  { b: 'Illness', s: 'Above-the-neck symptoms only: easy walk. Fever or chest symptoms: rest. Return at ~70% for one week.' },
+  { b: 'Low motivation', s: 'Revisit the finish-line picture; habit-stack sessions to a fixed cue; train with a friend or in a group class.' },
+  { b: 'Caring responsibilities', s: 'Schedule around non-negotiables; split sessions into 2 × short home blocks on caring days.' },
+  { b: 'Fear of movement / low confidence', s: 'Graded exposure in clinic first, start at a level that feels safe, and point out every win (expectation violation).' },
+  { b: 'Cost / access to clinic', s: 'Home program with bands and dumbbells for alternate sessions; group class instead of 1:1.' },
+  { b: 'Weather', s: 'Indoor alternative for the walk (shopping centre, stationary bike, pool).' },
+  { b: 'Boom-bust: overdoing it on good days', s: 'Good day: do the planned session plus at most one small progression. A flare after a big day doesn’t mean training gains are lost.' },
+  { b: 'Avoiding all movement on difficult days', s: 'Difficult day: keep a familiar, manageable version (one level down, about half volume); skip demanding exposures, prioritise recovery.' }
+];
+
+const OCM_LIB = [
+  { name: '30 s sit-to-stand', unit: 'reps', better: 'higher' },
+  { name: '5× sit-to-stand', unit: 's', better: 'lower' },
+  { name: 'Timed Up and Go', unit: 's', better: 'lower' },
+  { name: '6-minute walk test', unit: 'm', better: 'higher' },
+  { name: 'Grip strength (R)', unit: 'kg', better: 'higher' },
+  { name: 'Stair climb test', unit: 's', better: 'lower' },
+  { name: 'Single-leg stance', unit: 's', better: 'higher' },
+  { name: 'Berg Balance Scale', unit: '/56', better: 'higher' },
+  { name: '10 m walk test', unit: 's', better: 'lower' },
+  { name: 'Traffic light during task', unit: 'green / yellow / red', better: 'text' },
+  { name: 'PSFS (average)', unit: '/10', better: 'higher' },
+  { name: 'Confidence: feared activity', unit: '/10', better: 'higher' },
+  { name: 'Flare-ups', unit: 'per month', better: 'lower' },
+  { name: 'Flare recovery time', unit: 'days', better: 'lower' }
+];
+
+const VAGUE = ['less pain', 'reduce pain', 'reduce my pain', 'better', 'fitter', 'stronger', 'improve', 'healthier', 'more active', 'back to normal', 'feel good', 'tone up', 'lose weight', 'get fit', 'manage'];
+
+/* ---------- helpers ---------- */
+function roundMetric(v, metric) {
+  if (v == null || isNaN(v)) return v;
+  switch (metric) {
+    case 'kg': return v <= 0 ? 0 : v < 10 ? Math.round(v) : v < 24 ? Math.round(v / 2) * 2 : v < 40 ? Math.round(v / 2.5) * 2.5 : Math.round(v / 5) * 5;
+    case 'reps': return Math.round(v);
+    case 's': return v < 20 ? Math.round(v) : Math.round(v / 5) * 5;
+    case 'min': return v < 10 ? Math.round(v * 2) / 2 : Math.round(v);
+    case 'm': return v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10;
+    case 'cm': return Math.round(v / 5) * 5;
+    default: return Math.round(v * 10) / 10;
+  }
+}
+function fmtNum(v) { if (v == null || v === '' || isNaN(v)) return '–'; const r = Math.round(v * 10) / 10; return String(r).replace(/\.0$/, ''); }
+function fmtVal(v, metric) { return fmtNum(roundMetric(v, metric)) + ' ' + (METRICS[metric] ? METRICS[metric].unit : ''); }
+function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function ladderFor(pattern) { const p = PATTERNS[pattern]; return (p && p.ladder) ? p.ladder : STAGES; }
+function stageText(pattern, level) { const l = ladderFor(pattern); const i = Math.max(1, Math.min(6, level || 1)) - 1; return l[i]; }
+
+function exRole(ex) { return ex.role || (PATTERNS[ex.pattern] ? PATTERNS[ex.pattern].role : 'accessory'); }
+
+function sortedExercises(st) {
+  const pri = st.adapt.primary;
+  return st.exercises.map((e, i) => ({ e, i })).sort((a, b) => {
+    const ra = ROLE_ORDER[exRole(a.e)], rb = ROLE_ORDER[exRole(b.e)];
+    const fa = (pri === 'balance' && exRole(a.e) === 'balance') ? -0.5 : ra;
+    const fb = (pri === 'balance' && exRole(b.e) === 'balance') ? -0.5 : rb;
+    return fa - fb || a.i - b.i;
+  }).map(x => x.e);
+}
+
+/* ---------- finish line ---------- */
+function finishChecks(st) {
+  const f = st.finish;
+  const text = [f.doing, f.howMuch].join(' ').toLowerCase();
+  const all = [f.doing, f.howMuch, f.measure].join(' ');
+  const vague = VAGUE.filter(w => new RegExp('\\b' + w.replace(/ /g, '\\s+') + '\\b').test(text));
+  const painScore = /pain[^.;,]{0,25}\d+(\.\d+)?\s*\/\s*10|\d+(\.\d+)?\s*\/\s*10[^.;,]{0,15}pain|\b(nrs|vas)\b|pain\s*(score\s*)?[≤<]\s*\d/i.test([f.doing, f.howMuch, f.notLimitedBy, f.measure, f.override].join(' '));
+  const words = (f.doing || '').trim().split(/\s+/).filter(Boolean).length;
+  return [
+    { id: 'activity', ok: words >= 5, label: 'Names a real-life activity', tip: 'What will they physically be doing? Describe it like a video clip.' },
+    { id: 'measure', ok: /\d/.test(all), label: 'Measurable', tip: 'Add a number: kg, stairs, minutes, metres, repetitions, a test score.' },
+    { id: 'time', ok: +f.weeks > 0, label: 'Has a timeframe', tip: 'How many weeks until the finish line?' },
+    { id: 'limit', ok: (f.notLimitedBy || '').trim().length > 2, label: 'Names what currently limits them', tip: 'Without being limited by… pain, fear of falling, breathlessness?' },
+    { id: 'personal', ok: ((f.context || '').trim().length > 2) || ((f.feel || '').trim().length > 2), label: 'Personal and meaningful', tip: 'Where, with whom, and how will it feel? This is what drives motivation.' },
+    { id: 'vague', ok: vague.length === 0 && !painScore && words > 0, label: painScore ? 'Uses a pain score' : vague.length ? 'Vague wording: “' + vague.join('”, “') + '”' : 'Free of vague wording', tip: painScore ? 'Drop the number. Write “without being limited by pain at the time or afterwards”, and use the traffic light in sessions.' : 'Swap words like “better” or “less pain” for what they will be able to do.' }
+  ];
+}
+function finishScore(st) { return finishChecks(st).filter(c => c.ok).length; }
+function finishStatement(st) {
+  const f = st.finish;
+  if ((f.override || '').trim()) return f.override.trim();
+  if (!(f.doing || '').trim()) return '';
+  let s = `In ${f.weeks || '__'} weeks I want to be able to ${f.doing.trim()}`;
+  if ((f.context || '').trim()) s += ' ' + f.context.trim();
+  if ((f.howMuch || '').trim()) s += ', ' + f.howMuch.trim();
+  if ((f.notLimitedBy || '').trim()) s += ', without being limited by ' + f.notLimitedBy.trim();
+  s = s.replace(/[.\s]+$/, '') + '.';
+  if ((f.feel || '').trim()) s += ` I will feel ${f.feel.trim().replace(/[.\s]+$/, '')}.`;
+  return s;
+}
+
+/* ---------- SAID: demands -> adaptations ---------- */
+function suggestedAdapt(st) {
+  const tally = {};
+  st.demands.forEach(id => {
+    const d = DEMANDS.find(x => x.id === id); if (!d) return;
+    d.adapt.forEach((a, i) => { tally[a] = tally[a] || { score: 0, from: [] }; tally[a].score += (i === 0 ? 2 : 1); tally[a].from.push(d.label); });
+  });
+  return Object.entries(tally).sort((a, b) => b[1].score - a[1].score).map(([id, v]) => ({ id, score: v.score, from: v.from }));
+}
+
+/* ---------- structure / schedule ---------- */
+function blocksOf(st) {
+  const s = st.structure;
+  if (s.mode === 'macro') {
+    let start = 1;
+    return s.blocks.map((b, i) => { const len = Math.max(1, +b.weeks || 1); const blk = { i, start, end: start + len - 1, focus: b.focus, len }; start += len; return blk; });
+  }
+  const W = Math.max(1, +s.weeks || 12), c = Math.max(1, +s.checkpoint || 4);
+  const out = []; let start = 1, i = 0;
+  if (st.adapt.primary === 'confidence' && W >= 4) {
+    const ends = [2, 4, 8].map(x => Math.round(x / 12 * W)).concat([W]);
+    ends.forEach((e, k) => { if (k < 3 && e >= W) e = W - 1; if (e < start) return; out.push({ i: i++, start, end: e, focus: 'confidence', len: e - start + 1, phase: k }); start = e + 1; });
+    return out;
+  }
+  while (start <= W) { const end = Math.min(W, start + c - 1); out.push({ i: i++, start, end, focus: st.adapt.primary, len: end - start + 1 }); start = end + 1; }
+  return out;
+}
+function totalWeeks(st) { const b = blocksOf(st); return b.length ? b[b.length - 1].end : 0; }
+function lifeMap(st) { const m = {}; (st.defender.life || []).forEach(l => { const w = parseInt(l.week); if (w > 0) m[w] = l; }); return m; }
+
+function schedule(st) {
+  const blocks = blocksOf(st), W = totalWeeks(st), D = +st.structure.deloadEvery || 4, life = lifeMap(st);
+  const weeks = [];
+  blocks.forEach(b => {
+    for (let n = b.start; n <= b.end; n++) {
+      const wib = n - b.start + 1;
+      let type = 'build', label = '';
+      if (n === W) { type = 'test'; label = 'Finish-line test'; }
+      else if (life[n]) { type = life[n].type === 'off' ? 'off' : 'reduced'; label = life[n].label || 'Life event'; }
+      else if (st.structure.mode === 'macro' ? (wib % D === 0 || (wib === b.len && b.len >= 3)) : (n % D === 0)) { type = 'deload'; label = 'Deload (70% workload)'; }
+      weeks.push({ n, block: b.i, type, label, wib });
+    }
+  });
+  return weeks;
+}
+
+/* smallest realistic jump for each measure (next dumbbell, one more rep, a higher box) */
+function practicalInc(v, metric) {
+  v = v || 0;
+  switch (metric) {
+    case 'kg': return v < 10 ? 1 : v < 24 ? 2 : v < 40 ? 2.5 : 5;
+    case 'reps': return v < 15 ? 1 : 2;
+    case 's': return v < 20 ? 2 : v < 60 ? 5 : 10;
+    case 'min': return v < 10 ? 1 : v < 30 ? 2 : 5;
+    case 'm': return v < 50 ? 5 : v < 200 ? 10 : 25;
+    case 'cm': return 5;
+    default: return 1;
+  }
+}
+function weeklyPct(metric, rate, ta) { const m = METRICS[metric] || METRICS.reps; return (m.lever === 'i' ? rate.i : rate.v) * (TA_MULT[ta] || 1); }
+function stepValue(v, metric, rate, ta) {
+  if (!(v > 0)) return practicalInc(0, metric);
+  return Math.max(v * (1 + weeklyPct(metric, rate, ta)), v + practicalInc(v, metric));
+}
+/* build weeks to move from value a to value b */
+function weeksBetween(a, b, metric, rate, ta) {
+  if (a == null || b == null || !(b > a)) return 0;
+  let v = a, k = 0;
+  while (v < b - 1e-9 && k < 300) { v = stepValue(v, metric, rate, ta); k++; }
+  return k * (rate.hold || 1);
+}
+function lowerValue(v, metric) {
+  if (!(v > 0)) return 0;
+  const m = METRICS[metric] || METRICS.reps;
+  let r = roundMetric(v * (m.lever === 'i' ? 0.85 : 0.8), metric);
+  if (r >= v) r = roundMetric(v - practicalInc(v * 0.9, metric), metric);
+  return Math.max(0, r);
+}
+/* PACE's six movement-progression steps fit lifting patterns; other patterns use their own ladder */
+const LIFT_PATTERNS = ['lb_push', 'lb_pull', 'h_push', 'h_pull', 'v_push', 'v_pull', 'sl_push', 'sl_pull', 'other'];
+function usesStages(pattern) { return LIFT_PATTERNS.includes(pattern) || !(PATTERNS[pattern] && PATTERNS[pattern].ladder); }
+function levelName(pattern, level) { const k = Math.max(1, Math.min(6, level || 1)) - 1; return usesStages(pattern) ? STAGES[k] : PATTERNS[pattern].ladder[k]; }
+function describeRung(ex, value, level, note) {
+  const base = usesStages(ex.pattern) ? `${ex.name || 'Exercise'} · ${levelName(ex.pattern, level).toLowerCase()}` : levelName(ex.pattern, level);
+  return base + (value != null && value !== '' ? ` · ${fmtVal(+value, ex.metric)}` : '') + (note ? ` · ${note}` : '');
+}
+const CHANGE_LABEL = { finish: 'Finish line', load: 'Load ↓', volume: 'Reps / time ↓', range: 'Range / height ↓', support: 'Support added', speed: 'Speed removed', level: 'Easier level', other: 'Other change', today: 'Today' };
+
+/* the regression chain, bottom (today) -> top (finish line) */
+function chainOf(ex) {
+  const top = { value: num(ex.target), level: +ex.stageTarget || 1, desc: (ex.finishDesc || '').trim() || describeRung(ex, num(ex.target), +ex.stageTarget || 1), change: 'finish', stay: null };
+  const regs = ex.regs || [];
+  const below = regs.length
+    ? regs.map(r => ({ value: num(r.value), level: +r.level || 1, desc: (r.desc || '').trim() || describeRung(ex, num(r.value), +r.level || 1), change: r.change || 'other', stay: num(r.stay) })).reverse()
+    : [{ value: num(ex.current), level: +ex.stageNow || 1, desc: (ex.nowDesc || '').trim() || describeRung(ex, num(ex.current), +ex.stageNow || 1), change: 'today', stay: null }];
+  return below.concat([top]);
+}
+/* build weeks needed to climb from rung lo to rung hi */
+function stepDur(lo, hi, ex, rate, ta) {
+  if (lo.stay > 0) return Math.round(lo.stay);
+  let w = 0;
+  if (lo.value != null && hi.value != null && hi.value > lo.value) w = weeksBetween(lo.value, hi.value, ex.metric, rate, ta);
+  const lg = hi.level - lo.level;
+  if (lg > 0) w = Math.max(w, Math.ceil(lg * rate.stageWeeks));
+  if (w === 0) w = ['range', 'support', 'speed', 'other'].includes(lo.change) ? Math.ceil(rate.stageWeeks) : 1;
+  return Math.max(1, w);
+}
+function scaleDurs(d, total) {
+  const sum = d.reduce((a, b) => a + b, 0); if (!sum || total <= sum) return d.slice();
+  const raw = d.map(x => x * total / sum), out = raw.map(x => Math.max(1, Math.floor(x)));
+  let left = total - out.reduce((a, b) => a + b, 0);
+  raw.map((x, i) => ({ i, f: x - Math.floor(x) })).sort((a, b) => b.f - a.f).forEach(o => { if (left > 0) { out[o.i]++; left--; } });
+  return out;
+}
+function extendedWeekType(n, st, life) {
+  const D = +st.structure.deloadEvery || 4;
+  if (life[n]) return life[n].type === 'off' ? 'off' : 'reduced';
+  if (n % D === 0) return 'deload';
+  return 'build';
+}
+/* calendar week in which the finish-line step is reached, starting from week `from` */
+function calendarWeekFor(buildNeeded, from, st) {
+  const life = lifeMap(st); let b = 0;
+  for (let n = from; n <= from + 300; n++) {
+    if (b + 1 >= buildNeeded) return n;
+    if (n === from || extendedWeekType(n, st, life) === 'build') b++;
+  }
+  return from + 300;
+}
+function activeWindow(ex, W) {
+  const from = Math.min(W, Math.max(1, parseInt(ex.fromWeek) || 1));
+  const to = Math.max(from, Math.min(W, parseInt(ex.toWeek) || W));
+  return { from, to };
+}
+function seriesFor(ex, weeks, st) {
+  const rate = RATES[st.structure.rate] || RATES.standard, ta = st.client.trainingAge || 'novice';
+  const W = weeks.length, chain = chainOf(ex), n = chain.length, hasRegs = (ex.regs || []).length > 0;
+  const durs = []; for (let i = 0; i < n - 1; i++) durs.push(stepDur(chain[i], chain[i + 1], ex, rate, ta));
+  const { from, to } = activeWindow(ex, W);
+  const A = weeks.filter(w => w.n >= from && w.n <= to && (w.type === 'build' || w.type === 'test' || w.n === from)).length;
+  const needBuild = durs.reduce((a, b) => a + b, 0) + 1;
+  const d = needBuild < A ? scaleDurs(durs, A - 1) : durs.slice();
+  const vals = Array(W).fill(null), lvls = Array(W).fill(null), descs = Array(W).fill(null), rung = Array(W).fill(null);
+  let i = 0, stay = 0, started = false;
+  weeks.forEach((w, k) => {
+    if (w.n < from || w.n > to) return;
+    if (started && (w.type === 'build' || w.type === 'test') && i < n - 1) { stay++; if (stay >= d[i]) { i++; stay = 0; } }
+    started = true;
+    const lo = chain[i], hi = chain[Math.min(i + 1, n - 1)], f = (i < n - 1 && d[i] > 0) ? stay / d[i] : 0;
+    vals[k] = lo.value == null ? null : (hi.value == null ? lo.value : lo.value + (hi.value - lo.value) * f);
+    lvls[k] = hasRegs ? lo.level : Math.max(1, Math.min(6, Math.round(lo.level + (hi.level - lo.level) * f)));
+    descs[k] = i === n - 1 ? chain[n - 1].desc : hasRegs ? lo.desc : (lvls[k] === chain[0].level ? chain[0].desc : describeRung(ex, null, lvls[k]));
+    rung[k] = i;
+  });
+  let lastK = -1; rung.forEach((r, k) => { if (r !== null) lastK = k; });
+  const projected = lastK >= 0 ? vals[lastK] : null;
+  const reached = lastK >= 0 && rung[lastK] === n - 1;
+  const need = calendarWeekFor(needBuild, from, st);
+  const cur = chain[0].value, tgt = chain[n - 1].value;
+  let status;
+  if (tgt == null && chain[0].level >= chain[n - 1].level) status = { id: 'none', label: 'No target set' };
+  else if (cur == null && !hasRegs && chain[0].level >= chain[n - 1].level) status = { id: 'none', label: 'Add today’s capacity' };
+  else if (needBuild <= 1 || (cur != null && tgt != null && cur >= tgt && chain[0].level >= chain[n - 1].level)) status = { id: 'ontrack', label: 'Already there: maintain' };
+  else if (needBuild <= Math.floor(A * 0.9)) status = { id: 'ontrack', label: 'On track with 10% buffer' };
+  else if (needBuild <= A) status = { id: 'tight', label: 'Achievable, no 10% buffer' };
+  else { const pct = (tgt > 0 && projected != null) ? projected / tgt : A / needBuild; status = pct >= 0.85 ? { id: 'stretch', label: 'Stretch goal' } : { id: 'off', label: 'Not realistic in this timeline' }; }
+  // steps with week ranges (for the plan's staircase and the PDF)
+  const steps = [];
+  rung.forEach((r, k) => {
+    if (r === null) return;
+    const label = descs[k], last = steps[steps.length - 1];
+    if (last && last.desc === label) last.to = weeks[k].n; else steps.push({ desc: label, from: weeks[k].n, to: weeks[k].n, top: r === n - 1 && label === chain[n - 1].desc });
+  });
+  return { ex, chain, durs, d, vals, lvls, descs, rung, from, to, avail: A, needBuild, need, projected, reached, status, steps, smartTarget: projected != null ? projected * 0.9 : null };
+}
+
+function adaptFor(ex, focus, st) {
+  if (ex.adapt && ADAPT[ex.adapt]) return ex.adapt;
+  const role = exRole(ex), sec = st.adapt.secondary || [];
+  const firstSec = (list) => sec.find(a => list.includes(a));
+  switch (role) {
+    case 'power': return (focus === 'speed' || sec.includes('speed')) && focus !== 'power' ? 'speed' : 'power';
+    case 'balance': return 'balance';
+    case 'conditioning':
+      if (ex.pattern === 'cond_int') return ['vo2', 'anaerobic'].includes(focus) ? focus : (firstSec(['vo2', 'anaerobic']) || 'vo2');
+      if (['aerobic_base', 'aerobic_int'].includes(focus)) return focus;
+      return firstSec(['aerobic_base', 'aerobic_int']) || (AERO_IDS.includes(focus) ? focus : 'aerobic_base');
+    case 'main':
+      if (['strength', 'hypertrophy', 'musc_end', 'confidence'].includes(focus)) return focus;
+      if (focus === 'power' || focus === 'speed') return st.exercises.some(e => exRole(e) === 'power') ? 'strength' : focus;
+      return firstSec(['strength', 'hypertrophy', 'musc_end']) || 'strength';
+    default: // accessory
+      if (focus === 'confidence') return 'confidence';
+      if (focus === 'strength') return sec.includes('musc_end') ? 'musc_end' : 'hypertrophy';
+      if (focus === 'hypertrophy' || focus === 'musc_end') return focus;
+      if (focus === 'power' || focus === 'speed') return 'strength';
+      return firstSec(['musc_end', 'hypertrophy', 'strength']) || 'musc_end';
+  }
+}
+
+function intensityFor(aid, ex, ta) {
+  const ad = ADAPT[aid]; let t = ad.intensity(ta);
+  if (ex.metric !== 'kg') {
+    if (aid === 'power' || aid === 'speed') return 'Bodyweight or light load, maximal intent';
+    t = t.replace(/\s*\(?[≈<]?\s*\d+(–\d+)?%\+?\s*1RM\)?/g, '').replace(/,\s*$/, '').trim();
+    if (['strength', 'hypertrophy', 'musc_end'].includes(aid)) t += '; make it harder (level, tempo, height or load) once the top of the range is easy';
+  }
+  return t;
+}
+function goalPhrase(ex, v) {
+  const val = fmtNum(roundMetric(v, ex.metric));
+  ex = Object.assign({}, ex, { name: /^[A-Z][a-z]/.test(ex.name) ? ex.name[0].toLowerCase() + ex.name.slice(1) : ex.name });
+  switch (ex.metric) {
+    case 'kg': return `${ex.name} with ${val} kg`;
+    case 'reps': return `${ex.name} × ${val}`;
+    case 's': return `${ex.name} for ${val} s`;
+    case 'min': return `${ex.name} for ${val} min`;
+    case 'm': return `${ex.name} for ${val} m`;
+    case 'cm': return `${ex.name} at ${val} cm`;
+    default: return `${ex.name} ${val}`;
+  }
+}
+
+function phaseAt(st, n, b, W) {
+  const frac = (st.structure.mode === 'macro' && b.focus === 'confidence') ? (n - b.start + 0.5) / b.len : (n - 0.5) / W;
+  return phaseIndex(frac);
+}
+
+/* suggest a regression chain from the finish line down to today's values */
+function suggestRegs(ex, st) {
+  if (ex.assess && (ex.regs || []).length) ex = Object.assign({}, ex, { current: ex.assess.value, stageNow: ex.assess.level, nowDesc: ex.assess.desc, regs: [] });
+  const rate = RATES[st.structure.rate] || RATES.standard, ta = st.client.trainingAge || 'novice';
+  const cur = num(ex.current), tgt = num(ex.target), ln = +ex.stageNow || 1, lt = Math.max(ln, +ex.stageTarget || ln);
+  const loadWeeks = weeksBetween(cur, tgt, ex.metric, rate, ta);
+  const R = Math.max(lt - ln, Math.ceil(loadWeeks / 3), 1);
+  const lever = (METRICS[ex.metric] || METRICS.reps).lever;
+  const regs = []; let above = { value: tgt, level: lt };
+  for (let j = 1; j <= R; j++) {
+    const frac = 1 - j / R;
+    let v = null;
+    if (cur != null && tgt != null) v = j === R ? cur : roundMetric(cur > 0 && tgt > cur ? cur * Math.pow(tgt / cur, frac) : cur + (tgt - cur) * frac, ex.metric);
+    const lvl = j === R ? ln : Math.round(ln + (lt - ln) * frac);
+    if (above.value === v && above.level === lvl) continue;
+    const change = lvl < above.level ? 'level' : (lever === 'i' ? 'load' : 'volume');
+    const desc = j === R && (ex.nowDesc || '').trim() && !(ex.regs || []).length ? ex.nowDesc.trim() : describeRung(ex, v, lvl);
+    regs.push({ id: uid(), value: v, level: lvl, desc, change, stay: '' });
+    above = { value: v, level: lvl };
+  }
+  return regs;
+}
+
+/* ---------- the plan ---------- */
+function buildPlan(st) {
+  const rate = RATES[st.structure.rate] || RATES.standard;
+  const blocks = blocksOf(st), weeks = schedule(st), W = weeks.length;
+  const exs = sortedExercises(st);
+  const trainWeeks = weeks.filter(w => w.type === 'build' || w.type === 'test').length;
+
+  const series = exs.map(ex => seriesFor(ex, weeks, st));
+  const sOf = ex => series.find(x => x.ex === ex);
+
+  const adaptIds = new Set([st.adapt.primary].concat(blocks.map(b => b.focus)).filter(Boolean));
+  const minAdapt = Math.max(0, ...[...adaptIds].map(a => ADAPT[a] ? ADAPT[a].minWeeks : 0));
+  const needOverall = Math.max(minAdapt, ...series.map(s => s.need), 0);
+
+  const nb = blocks.length;
+  const freq = Math.max(1, +st.defender.freq || 2);
+  const ta = st.client.trainingAge || 'novice';
+  const finish = finishStatement(st);
+
+  const planBlocks = blocks.map((b, bi) => {
+    const bweeks = weeks.filter(w => w.block === b.i);
+    const deloads = bweeks.filter(w => w.type === 'deload').map(w => w.n);
+    const lifeW = bweeks.filter(w => w.type === 'reduced' || w.type === 'off');
+    const rows = [];
+    const firstMain = exs.find(e => exRole(e) === 'main' || exRole(e) === 'accessory');
+    rows.push({ key: 'prep1', order: 'Prep 1', group: 'prep', choice: 'Tissue quality & mobility', sub: 'Foam roller / mobility for target areas', freq: 'Every session', intensity: 'Comfortable', volume: '3–5 min', rest: '–', progression: 'Use for symptom management on yellow- or red-light days', adapt: null });
+    rows.push({ key: 'prep2', order: 'Prep 2', group: 'prep', choice: 'Movement preparation', sub: firstMain ? `Bodyweight rehearsal of ${firstMain.name.toLowerCase()} + 5 min easy bike/walk` : '5 min easy bike/walk + task rehearsal', freq: 'Every session', intensity: 'RPE 3–5', volume: '1–2 × 5–8', rest: '–', progression: 'De-threaten the finish-line movement; raise tissue temperature', adapt: null });
+
+    // order lettering by role group (graded exposure rows for feared movements)
+    const pri = st.adapt.primary;
+    const weight = (role) => role === 'exposure' ? (pri === 'confidence' ? -1 : 1.5) : (pri === 'balance' && role === 'balance' ? -0.5 : ROLE_ORDER[role]);
+    const items = exs.map((ex, k) => ({ ex, role: exRole(ex), k }))
+      .concat(exs.filter(ex => ex.feared && (+ex.fearedFrom || 1) <= b.end).map((ex, k) => ({ ex, role: 'exposure', k })))
+      .sort((a, c) => weight(a.role) - weight(c.role) || a.k - c.k);
+    const ph1 = phaseAt(st, b.end, b, W);
+    let letter = 64, lastRole = null, idxInGroup = 0;
+    items.forEach(({ ex, role }) => {
+      if (role !== lastRole) { letter++; idxInGroup = 0; lastRole = role; }
+      idxInGroup++;
+      const s = sOf(ex);
+      const idxs = []; for (let k = b.start - 1; k < b.end; k++) if (s.rung[k] !== null) idxs.push(k);
+      if (!idxs.length) { idxInGroup--; return; }
+      const k0 = idxs[0], k1 = idxs[idxs.length - 1];
+      if (role === 'exposure') {
+        const lvl = s.lvls[k1];
+        const c0 = num(ex.confNow), c1 = num(ex.confTarget);
+        const cEnd = c0 != null && c1 != null ? Math.round(c0 + (c1 - c0) * (b.end / W)) : null;
+        rows.push({ key: 'exp_' + ex.id, order: `${String.fromCharCode(letter)}${idxInGroup}`, group: 'exposure', choice: `Exposure: ${ex.name}`,
+          sub: `${s.descs[k1]}` + ((ex.prediction || '').trim() ? ` · Prediction to test: “${ex.prediction.trim()}”` : ''),
+          freq: 'Every session + home practice',
+          intensity: (cEnd != null ? `Confidence ${c0} → ${cEnd}/10` : 'Rate confidence 0–10 before and after') + '; response green or yellow',
+          volume: PHASES[ph1].exposure, rest: 'As needed',
+          progression: 'Ask before / during / after. Change one variable (load, range, speed, context) when the feared outcome doesn’t happen and recovery is OK at 24–48 h',
+          adapt: 'confidence' });
+        return;
+      }
+      const aid = adaptFor(ex, b.focus, st), ad = ADAPT[aid];
+      const v0 = s.vals[k0], v1 = s.vals[k1], r0 = s.rung[k0], r1 = s.rung[k1], n = s.chain.length;
+      const d0 = s.descs[k0], d1 = s.descs[k1];
+      let sub = ((ex.regs || []).length ? `Step ${r0 + 1}${r1 !== r0 ? '–' + (r1 + 1) : ''} of ${n}: ` : '') + d0 + (d1 !== d0 ? ' → ' + d1 : '');
+      if (s.from > 1 || s.to < W) sub += ` (active weeks ${s.from}–${s.to})`;
+      const m = METRICS[ex.metric] || METRICS.reps;
+      const hasVals = v0 != null && v1 != null;
+      const vTxt = hasVals ? (fmtNum(roundMetric(v0, ex.metric)) === fmtNum(roundMetric(v1, ex.metric)) ? fmtVal(v0, ex.metric) : `${fmtNum(roundMetric(v0, ex.metric))} → ${fmtVal(v1, ex.metric)}`) : '';
+      // sets progression fraction: meso = whole program, macro = within block
+      const fr0 = st.structure.mode === 'macro' ? 0 : (b.start - 1) / Math.max(1, W - 1);
+      const fr1 = st.structure.mode === 'macro' ? 1 : (b.end - 1) / Math.max(1, W - 1);
+      const s0 = Math.round(ad.sets[0] + (ad.sets[1] - ad.sets[0]) * fr0), s1 = Math.round(ad.sets[0] + (ad.sets[1] - ad.sets[0]) * fr1);
+      const setsTxt = s0 === s1 ? `${s0}` : `${s0} → ${s1}`;
+      let intensity = intensityFor(aid, ex, ta), volume;
+      if (aid === 'confidence') {
+        const p0 = phaseAt(st, b.start, b, W), p1 = phaseAt(st, b.end, b, W), A = PHASES[p0], Z = PHASES[p1];
+        const join = (x, y) => x === y ? x : `${x} → ${y}`;
+        intensity = (p0 === p1 ? A.rpe : `${A.rpe} → ${Z.rpe.replace('RPE ', '')}`) + (m.lever === 'i' && vTxt ? ` · ${vTxt}` : '');
+        volume = `${join(A.sets, Z.sets)} sets × ` + (m.lever !== 'i' && vTxt ? vTxt : join(A.reps, Z.reps));
+      } else if (ad.kind === 'continuous') {
+        volume = (ex.metric === 'min' && vTxt) ? `${vTxt} continuous` : ad.reps(ta);
+        if (ex.metric !== 'min' && vTxt) intensity += ` · ${vTxt}`;
+      } else if (ad.kind === 'accumulate') {
+        volume = (ex.metric === 'min' && vTxt) ? `${vTxt} total, in ${ad.reps(ta)}` : `${setsTxt} × ${ad.reps(ta)}`;
+        if (ex.metric !== 'min' && vTxt) intensity += ` · ${vTxt}`;
+      } else if (ad.kind === 'intervals') {
+        volume = `${setsTxt} × ${ad.reps(ta)}`;
+        if (vTxt) intensity += ` · ${vTxt}`;
+      } else if (m.lever === 'i') {
+        volume = `${setsTxt} sets × ${ad.reps(ta)}`;
+        if (vTxt) intensity += ` · ${vTxt}`;
+      } else {
+        volume = vTxt ? `${setsTxt} sets × ${vTxt}` : `${setsTxt} sets × ${ad.reps(ta)}`;
+      }
+      const pct = Math.round(weeklyPct(ex.metric, rate, ta) * 100);
+      const within = `within a step: ${m.lever === 'i' ? 'load' : m.label.replace(/ \(.*/, '').toLowerCase()} +${pct}%/wk or the next practical jump${rate.hold > 1 ? ', held 2 wks' : ''}`;
+      let prog = r1 < n - 1 ? `Next step: ${s.chain[r1 + 1].desc}` : 'At the finish-line step: maintain and test';
+      if (aid === 'confidence') prog = (r1 < n - 1 ? `Move to the next step (${s.chain[r1 + 1].desc}) ` : 'Maintain ') + 'when the response is familiar and recovery is OK at 24–48 h';
+      else prog += `; ${within}`;
+      if (deloads.length) prog += `; deload wk ${deloads.join(', ')} at 70%`;
+      const freqN = role === 'balance' ? freq : role === 'conditioning' && aid === 'aerobic_base' ? Math.max(freq, 3) : Math.min(freq, ad.freqMax);
+      const freqTxt = role === 'balance' ? `${freqN}x/wk + daily home practice` : role === 'conditioning' && aid === 'aerobic_base' && freqN > freq ? `${freqN}x/wk (incl. home)` : `${freqN}x/wk`;
+      rows.push({ key: ex.id, order: `${String.fromCharCode(letter)}${idxInGroup}`, group: role, choice: ex.name, sub, freq: freqTxt, intensity, volume, rest: ad.rest, progression: prog, adapt: aid });
+    });
+
+    // goals
+    const isLast = bi === nb - 1;
+    let goal;
+    if (isLast) goal = finish || `In ${b.end} weeks I want to be able to …`;
+    else {
+      const parts = series.filter(s => s.vals[b.end - 1] != null && num(s.ex.target) != null).slice(0, 3).map(s => (s.ex.regs || []).length ? `${s.ex.name.charAt(0).toLowerCase() + s.ex.name.slice(1)} (${s.descs[b.end - 1]})` : goalPhrase(s.ex, s.vals[b.end - 1]));
+      exs.filter(ex => ex.feared && (+ex.fearedFrom || 1) <= b.end && num(ex.confNow) != null && num(ex.confTarget) != null).slice(0, 2).forEach(ex => {
+        const c = Math.round(num(ex.confNow) + (num(ex.confTarget) - num(ex.confNow)) * (b.end / W));
+        parts.push(`rate my confidence for ${ex.name.toLowerCase()} at ${c}/10`);
+      });
+      goal = `In ${b.end} weeks I want to be able to ` + (parts.length ? 'do ' + parts.join('; ') : '…') + (st.finish.short ? `, on the way to ${st.finish.short.trim()}.` : '.');
+    }
+
+    // chaos
+    const chaos = (st.defender.barriers || []).filter(x => (x.b || '').trim() || (x.s || '').trim()).map(x => ({ b: x.b, s: x.s }));
+    lifeW.forEach(w => chaos.push({ b: `Week ${w.n}: ${w.label}`, s: w.type === 'off' ? 'Planned week off. Resume at the previous week’s loads, not higher.' : 'Minimum effective dose: 2 × 20 min (finish-line exercise + balance/walk). Hold loads.' }));
+    const hasFlare = chaos.some(c => /flare|pain/i.test(c.b));
+    if (!hasFlare && (st.client.irritability === 'moderate' || st.client.irritability === 'high')) chaos.push({ b: 'Symptom flare-up', s: BARRIER_LIB[0].s });
+
+    return { ...b, weeks: bweeks, deloads, rows, goal, chaos, phaseName: (st.adapt.primary === 'confidence' || b.focus === 'confidence') ? PHASES[phaseAt(st, b.start, b, W)].name + (phaseAt(st, b.start, b, W) !== ph1 ? ' → ' + PHASES[ph1].name : '') : '' };
+  });
+
+  const pain = st.adapt.primary === 'confidence' || blocks.some(b => b.focus === 'confidence') || st.exercises.some(e => e.feared);
+  return { W, weeks, blocks: planBlocks, series, needOverall, minAdapt, trainWeeks, rate, pain, ta };
+}
+
+if (false) module.exports = { suggestRegs, seriesFor, buildPlan, finishStatement, finishChecks, suggestedAdapt, schedule, blocksOf, ADAPT, PATTERNS, DEMANDS };
+
+/* ===== Example case (fictional) and blank case ===== */
+function uid() { return 'x' + Math.random().toString(36).slice(2, 9); }
+function blankCase() {
+  return {
+    v: 1, isExample: false,
+    client: { name: '', age: '', clinician: '', date: '', conditions: '', notes: '', trainingAge: 'novice', irritability: 'moderate', screen: { pem: false, neuro: false, flags: false } },
+    finish: { doing: '', context: '', howMuch: '', notLimitedBy: '', feel: '', measure: '', short: '', weeks: 12, motivation: 7, confidence: 6, override: '' },
+    demands: [],
+    adapt: { primary: 'strength', secondary: [] },
+    exercises: [],
+    ocms: [],
+    defender: { freq: 2, sessionMins: 60, nonNeg: '', equipment: ['clinic'], barriers: [], life: [] },
+    structure: { mode: 'meso', weeks: 12, checkpoint: 4, deloadEvery: 4, rate: 'standard', blocks: [{ focus: 'hypertrophy', weeks: 8 }, { focus: 'strength', weeks: 8 }, { focus: 'power', weeks: 8 }] },
+    overrides: {}, reviews: {}, coach: null
+  };
+}
+function withChains(c) {
+  c.exercises.forEach(e => { e.assess = { value: e.current, level: e.stageNow, desc: e.nowDesc }; e.regs = suggestRegs(e, c); });
+  return c;
+}
+function exampleCase() {
+  const c = blankCase();
+  c.isExample = true;
+  c.client = { name: 'Margaret (example)', age: '68', clinician: '', date: '', conditions: 'Right knee osteoarthritis, hypertension (controlled)', notes: 'Retired teacher. Minds grandson Leo (14 months, ~11 kg) at her daughter’s two-storey house twice a week. Currently goes up stairs one at a time with both hands on the rail. Worried her knee will “give way” when carrying him.', trainingAge: 'novice', irritability: 'moderate', screen: { pem: false, neuro: false, flags: false } };
+  c.finish = {
+    doing: 'pick Leo (12 kg) up off the floor and carry him up the 14 stairs to his room',
+    context: 'at my daughter’s house on babysitting days',
+    howMuch: 'twice in a row, holding the rail with one hand',
+    notLimitedBy: 'knee pain or worrying that my knee will give way',
+    feel: 'confident and useful, the fun nana again',
+    measure: 'Stair climb test carrying 12 kg in under 20 s, without being limited by knee pain at the time or afterwards',
+    short: 'carrying Leo up the stairs',
+    weeks: 12, motivation: 9, confidence: 5, override: ''
+  };
+  c.demands = ['lift_floor', 'carry', 'stairs', 'single_leg'];
+  c.adapt = { primary: 'strength', secondary: ['musc_end', 'balance'] };
+  c.exercises = [
+    { id: uid(), name: 'Kettlebell deadlift', pattern: 'lb_pull', role: 'main', metric: 'kg', current: 6, target: 14, stageNow: 3, stageTarget: 5, nowDesc: 'Hinges well from blocks with 6 kg, green light', finishDesc: 'Lifts 12+ kg from the floor with a neutral spine' },
+    { id: uid(), name: 'Step-up (18 cm step)', pattern: 'sl_push', role: 'main', metric: 'kg', current: 2, target: 10, stageNow: 2, stageTarget: 5, nowDesc: 'Bodyweight step-up with light rail touch, 2 kg DB, yellow light', finishDesc: 'Step-up holding a 10 kg DB at chest, no rail' },
+    { id: uid(), name: "Farmer's carry", pattern: 'carry', role: 'accessory', metric: 'kg', current: 4, target: 12, stageNow: 3, stageTarget: 5, nowDesc: '4 kg each hand for 20 m on flat ground', finishDesc: 'Carries 12 kg up and down a flight of stairs' },
+    { id: uid(), name: 'Single-leg stance (right)', pattern: 'bal_static', role: 'balance', metric: 's', current: 8, target: 30, stageNow: 3, stageTarget: 4, nowDesc: 'Tandem stance steady; single leg 8 s', finishDesc: 'Single-leg 30 s, eyes open, on a step edge' },
+    { id: uid(), name: 'Continuous walk incl. hills', pattern: 'cond_aero', role: 'conditioning', metric: 'min', current: 15, target: 30, stageNow: 2, stageTarget: 3, nowDesc: '15 min flat walk, then knee pain turns red', finishDesc: '30 min walk with hills without being limited by pain at the time or afterwards' }
+  ];
+  c.ocms = [
+    { name: '30 s sit-to-stand', baseline: '9', target: '14', unit: 'reps', better: 'higher' },
+    { name: 'Stair climb test (14 steps)', baseline: '24', target: '18', unit: 's', better: 'lower' },
+    { name: 'Timed Up and Go', baseline: '11.2', target: '9', unit: 's', better: 'lower' },
+    { name: 'Traffic light on stairs', baseline: 'red', target: 'green', unit: '', better: 'text' }
+  ];
+  c.defender = {
+    freq: 3, sessionMins: 45,
+    nonNeg: 'Minds Leo Tuesdays and Thursdays. Choir on Wednesday evenings.',
+    equipment: ['clinic', 'home'],
+    barriers: [
+      { b: 'Knee flare-up after a big gardening day', s: 'Traffic light plan; swap that week’s step-ups to level 2 and keep the walk short. Garden in 30 min blocks.' },
+      { b: 'Babysitting days leave no time', s: 'Train Mon / Wed / Fri at the clinic; 10 min balance practice while Leo naps.' },
+      { b: 'Low confidence on stairs', s: 'Graded stair exposure in clinic each session; film her progress so she can see it.' }
+    ],
+    life: [{ week: 7, label: 'Holiday to the Gold Coast', type: 'reduced' }]
+  };
+  c.structure = { mode: 'meso', weeks: 12, checkpoint: 4, deloadEvery: 4, rate: 'standard', blocks: [{ focus: 'hypertrophy', weeks: 8 }, { focus: 'strength', weeks: 8 }, { focus: 'power', weeks: 8 }] };
+  return withChains(c);
+}
+function painExampleCase() {
+  const c = blankCase();
+  c.isExample = true;
+  c.client = { name: 'Dan (example)', age: '42', clinician: '', date: '', conditions: 'Persistent non-specific low back pain, 2 years. Medically screened, no red flags.', notes: 'Accountant, desk-based. Trained at the gym for 10 years before an acute episode lifting a box. Believes bending under load will “slip a disc”. Stopped deadlifts, avoids lifting his daughter (4, ~18 kg). Strong but guarded.', trainingAge: 'some', irritability: 'moderate', screen: { pem: false, neuro: false, flags: false } };
+  c.finish = {
+    doing: 'lift my daughter (18 kg) into her car seat and do trap-bar deadlifts with 28 kg for 8 reps',
+    context: 'at home and at my Saturday gym session with my mates',
+    howMuch: 'every week for a month',
+    notLimitedBy: 'fear that bending will damage my back',
+    feel: 'like myself again, trusting my back',
+    measure: 'Trap-bar deadlift 28 kg × 8 at RPE 7; confidence lifting from the floor 8/10; PSFS 7 or more',
+    short: 'lifting again at home and the gym',
+    weeks: 12, motivation: 8, confidence: 3, override: ''
+  };
+  c.demands = ['feared', 'lift_floor', 'carry'];
+  c.adapt = { primary: 'confidence', secondary: ['strength'] };
+  c.exercises = [
+    { id: uid(), name: 'Trap-bar deadlift', pattern: 'lb_pull', role: 'main', metric: 'kg', current: 20, target: 28, stageNow: 2, stageTarget: 5, nowDesc: 'Hinges to a box unloaded; braces hard, holds breath', finishDesc: '28 kg × 8 from the floor, relaxed breathing', feared: true, fearedFrom: 1, confNow: 3, confTarget: 8, prediction: 'If I lift from the floor my disc will slip again and I’ll be off work' },
+    { id: uid(), name: 'Goblet squat', pattern: 'lb_push', role: 'main', metric: 'kg', current: 8, target: 16, stageNow: 3, stageTarget: 5, nowDesc: '8 kg box squat, confident', finishDesc: '16 kg full-depth goblet squat', feared: false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '' },
+    { id: uid(), name: 'Single-arm DB row', pattern: 'h_pull', role: 'accessory', metric: 'kg', current: 12, target: 20, stageNow: 4, stageTarget: 5, nowDesc: '12 kg, bench supported', finishDesc: '20 kg, split stance, no bench', feared: false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '' },
+    { id: uid(), name: 'Suitcase carry', pattern: 'carry', role: 'accessory', metric: 'kg', current: 10, target: 18, stageNow: 3, stageTarget: 5, nowDesc: '10 kg one side, 20 m', finishDesc: '18 kg (daughter’s weight) up and down steps', feared: false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '' },
+    { id: uid(), name: 'Brisk walk', pattern: 'cond_aero', role: 'conditioning', metric: 'min', current: 20, target: 35, stageNow: 3, stageTarget: 4, nowDesc: '20 min lunchtime walk', finishDesc: '35 min brisk walk, 3x/wk', feared: false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '' }
+  ];
+  c.ocms = [
+    { name: 'PSFS (average)', baseline: '3', target: '7', unit: '/10', better: 'higher' },
+    { name: 'Confidence: feared activity', baseline: '3', target: '8', unit: '/10', better: 'higher' },
+    { name: 'Flare-ups', baseline: '3', target: '1', unit: 'per month', better: 'lower' },
+    { name: 'Flare recovery time', baseline: '4', target: '2', unit: 'days', better: 'lower' }
+  ];
+  c.defender = {
+    freq: 3, sessionMins: 60, nonNeg: 'Tax season (weeks 9–10) means long work days. Saturday mornings are family time until 10 am.',
+    equipment: ['clinic', 'commercial'],
+    barriers: [
+      { b: 'Boom-bust: overdoing it on good days', s: 'Good day: do the planned session plus at most one small progression. A flare after a big day doesn’t mean training gains are lost.' },
+      { b: 'Avoiding all movement on difficult days', s: 'Difficult day: keep a familiar, manageable version (one level down, about half volume); skip demanding exposures, prioritise recovery.' },
+      { b: 'Long desk days in tax season', s: 'Minimum effective dose: 2 × 20 min sessions; movement snacks every hour.' }
+    ],
+    life: [{ week: 10, label: 'Tax season peak', type: 'reduced' }]
+  };
+  c.structure = { mode: 'meso', weeks: 12, checkpoint: 4, deloadEvery: 4, rate: 'standard', blocks: [{ focus: 'hypertrophy', weeks: 8 }, { focus: 'strength', weeks: 8 }, { focus: 'power', weeks: 8 }] };
+  return withChains(c);
+}
+if (false) module.exports = { exampleCase, blankCase, painExampleCase };
+
+/* ===== Charts (SVG strings, palette passed in) ===== */
+const SERIES_COLORS = ['#3f6fb5', '#e5742a', '#1f8a7f', '#8e5bb5', '#c0392b', '#c99a0c', '#5a7d9a', '#3a9d5d'];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function trunc(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+function roadmapSVG(plan, P) {
+  const W = plan.W; if (!W) return '';
+  const VW = 1000, L = 78, R = 78, cw = (VW - L - R) / W, x = n => L + (n - 1) * cw;
+  const every = cw >= 24 ? 1 : cw >= 12 ? 2 : 4;
+  let s = `<svg viewBox="0 0 ${VW} 176" class="chart" role="img" aria-label="Roadmap from now to the finish line over ${W} weeks">`;
+  // NOW
+  s += `<circle cx="${L - 40}" cy="88" r="26" fill="${P.surface}" stroke="${P.ink}" stroke-width="2"/>`;
+  s += `<text x="${L - 40}" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="${P.ink}" letter-spacing="1">NOW</text>`;
+  // finish flag
+  const fx = VW - R + 22;
+  s += `<line x1="${fx}" y1="40" x2="${fx}" y2="112" stroke="${P.ink}" stroke-width="2.5" stroke-linecap="round"/>`;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) s += `<rect x="${fx + 1 + c * 8}" y="${41 + r * 8}" width="8" height="8" fill="${(r + c) % 2 ? P.surface : P.ink}"/>`;
+  s += `<rect x="${fx + 1}" y="41" width="32" height="24" fill="none" stroke="${P.ink}" stroke-width="1"/>`;
+  s += `<text x="${fx + 16}" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="${P.ink}" letter-spacing="1">FINISH</text>`;
+  // blocks
+  plan.blocks.forEach((b, i) => {
+    const ad = ADAPT[b.focus], c = ad ? ad.color : P.muted, bx = x(b.start), bw = b.len * cw;
+    s += `<rect x="${bx + 1.5}" y="34" width="${Math.max(2, bw - 3)}" height="36" rx="6" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="1.5"/>`;
+    if (bw > 120) {
+      s += `<text x="${bx + 10}" y="49" font-size="12.5" font-weight="700" fill="${P.ink}">Mesocycle ${i + 1}</text>`;
+      s += `<text x="${bx + 10}" y="63" font-size="11" fill="${P.muted}">${esc(trunc(`${ad ? ad.name : ''} · wk ${b.start}–${b.end}`, Math.floor((bw - 18) / 6.3)))}</text>`;
+    } else {
+      s += `<text x="${bx + bw / 2}" y="56" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.ink}">M${i + 1}</text>`;
+    }
+    // checkpoint pin
+    const px = x(b.end) + cw - 2;
+    s += `<path d="M${px} 34 v-16 l-12 5 l12 5" fill="${i === plan.blocks.length - 1 ? P.accent : c}" stroke="none"/>`;
+    s += `<text x="${px - 15}" y="22" text-anchor="end" font-size="10.5" font-weight="600" fill="${P.muted}">${i === plan.blocks.length - 1 ? 'Finish-line goal' : 'Goal ' + (i + 1)}</text>`;
+  });
+  // weeks
+  const style = {
+    build: { f: P.soft, o: 1, t: P.ink, l: '' }, deload: { f: P.muted, o: 0.28, t: P.ink, l: 'D' },
+    reduced: { f: P.warn, o: 0.35, t: P.ink, l: 'L' }, off: { f: P.bad, o: 0.3, t: P.ink, l: 'Off' }, test: { f: P.accent, o: 1, t: '#ffffff', l: 'T' }
+  };
+  plan.weeks.forEach(w => {
+    const st = style[w.type] || style.build, wx = x(w.n);
+    s += `<rect x="${wx + 1.5}" y="78" width="${Math.max(2, cw - 3)}" height="26" rx="4" fill="${st.f}" fill-opacity="${st.o}" stroke="${P.line}"><title>Week ${w.n}${w.label ? ': ' + esc(w.label) : ''}</title></rect>`;
+    if (st.l && cw >= 14) s += `<text x="${wx + cw / 2}" y="95" text-anchor="middle" font-size="10.5" font-weight="700" fill="${st.t}">${st.l}</text>`;
+    if ((w.n - 1) % every === 0 || w.n === plan.W) s += `<text x="${wx + cw / 2}" y="120" text-anchor="middle" font-size="10.5" fill="${P.muted}" class="tnum">${w.n}</text>`;
+  });
+  s += `<text x="${L}" y="138" font-size="10.5" fill="${P.muted}">Week</text>`;
+  // legend
+  const leg = [['build', 'Build week'], ['deload', 'Deload (70%)'], ['reduced', 'Life event: reduced'], ['off', 'Week off'], ['test', 'Finish-line test']];
+  let lx = L;
+  leg.forEach(([k, t]) => { const st = style[k]; s += `<rect x="${lx}" y="152" width="14" height="14" rx="3" fill="${st.f}" fill-opacity="${st.o}" stroke="${P.line}"/><text x="${lx + 20}" y="163" font-size="11" fill="${P.muted}">${t}</text>`; lx += 20 + t.length * 6.2 + 22; });
+  return s + '</svg>';
+}
+
+function bridgeSVG(plan, P) {
+  const series = plan.series.filter(s => num(s.ex.target) > 0 && s.vals.some(v => v != null));
+  if (!series.length) return `<p class="empty">Add a starting value and a finish-line target to each exercise to see the bridge.</p>`;
+  const W = plan.W, VW = 1000, VH = 300, L = 52, R = 210, T = 26, B = 40, w = VW - L - R, h = VH - T - B;
+  const pts = series.map(s => s.vals.map(v => v == null ? null : (v / num(s.ex.target)) * 100));
+  const maxY = Math.max(110, Math.ceil(Math.max(...pts.flat().filter(v => v != null)) / 10) * 10);
+  const x = i => W === 1 ? L + w / 2 : L + (i / (W - 1)) * w, y = p => T + h - (Math.max(0, p) / maxY) * h;
+  const half = W === 1 ? w / 2 : w / (W - 1) / 2;
+  let s = `<svg viewBox="0 0 ${VW} ${VH}" class="chart" role="img" aria-label="Planned progress for each exercise as a percentage of its finish-line target">`;
+  plan.weeks.forEach((wk, i) => {
+    if (wk.type === 'build' || wk.type === 'test') return;
+    const c = wk.type === 'deload' ? P.muted : wk.type === 'reduced' ? P.warn : P.bad;
+    s += `<rect x="${Math.max(L, x(i) - half)}" y="${T}" width="${Math.min(half * 2, L + w - Math.max(L, x(i) - half))}" height="${h}" fill="${c}" fill-opacity="0.12"/>`;
+  });
+  [0, 25, 50, 75, 100].forEach(g => {
+    s += `<line x1="${L}" x2="${L + w}" y1="${y(g)}" y2="${y(g)}" stroke="${P.line}" stroke-width="1"/>`;
+    s += `<text x="${L - 8}" y="${y(g) + 4}" text-anchor="end" font-size="11" fill="${P.muted}" class="tnum">${g}%</text>`;
+  });
+  s += `<line x1="${L}" x2="${L + w}" y1="${y(100)}" y2="${y(100)}" stroke="${P.accent}" stroke-width="2" stroke-dasharray="6 5"/>`;
+  s += `<text x="${L + 6}" y="${y(100) - 7}" font-size="11.5" font-weight="700" fill="${P.accent}">Finish line</text>`;
+  plan.blocks.slice(0, -1).forEach(b => { const bx = (x(b.end - 1) + x(b.end)) / 2; s += `<line x1="${bx}" x2="${bx}" y1="${T}" y2="${T + h}" stroke="${P.ink}" stroke-opacity="0.25" stroke-dasharray="2 4"/>`; s += `<text x="${bx - 4}" y="${T - 8}" text-anchor="end" font-size="10.5" fill="${P.muted}">Goal ${b.i + 1}</text>`; });
+  const every = W <= 16 ? 1 : W <= 32 ? 2 : 4;
+  plan.weeks.forEach((wk, i) => { if (i % every === 0 || i === W - 1) s += `<text x="${x(i)}" y="${T + h + 18}" text-anchor="middle" font-size="10.5" fill="${P.muted}" class="tnum">${wk.n}</text>`; });
+  s += `<text x="${L + w / 2}" y="${VH - 4}" text-anchor="middle" font-size="11" fill="${P.muted}">Week</text>`;
+  const labels = [];
+  series.forEach((ser, k) => {
+    const c = SERIES_COLORS[k % SERIES_COLORS.length], p = pts[k];
+    let dstr = '', pen = false;
+    p.forEach((v, i) => { if (v == null) { pen = false; return; } dstr += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; });
+    s += `<path d="${dstr}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    plan.blocks.forEach(b => { const i = b.end - 1; if (p[i] != null) s += `<circle cx="${x(i)}" cy="${y(p[i])}" r="4" fill="${P.surface}" stroke="${c}" stroke-width="2"/>`; });
+    const f0 = p.findIndex(v => v != null); if (f0 >= 0) s += `<circle cx="${x(f0)}" cy="${y(p[f0])}" r="3.5" fill="${c}"/>`;
+    let li = p.length - 1; while (li > 0 && p[li] == null) li--;
+    labels.push({ y: y(p[li]), c, t: `${trunc(ser.ex.name, 22)} ${Math.round(p[li])}%` });
+  });
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 15) labels[i].y = labels[i - 1].y + 15;
+  labels.forEach(l => { s += `<text x="${L + w + 10}" y="${l.y + 4}" font-size="11.5" font-weight="600" fill="${l.c}">${esc(l.t)}</text>`; });
+  return s + '</svg>';
+}
+
+/* ===== App UI ===== */
+const KEY = 'pace-action-planner-v1';
+let S = null;
+try { const raw = localStorage.getItem(KEY); if (raw) S = mergeCase(JSON.parse(raw)); } catch (e) { S = null; }
+if (!S) S = exampleCase();
+let DL = null, SAMPLE = null, saveTimer = null, LIVE = [];
+
+function mergeCase(obj) {
+  const base = blankCase();
+  if (!obj || typeof obj !== 'object') return null;
+  const out = Object.assign(base, obj);
+  ['client', 'finish', 'adapt', 'defender', 'structure'].forEach(k => { out[k] = Object.assign(blankCase()[k], obj[k] || {}); });
+  out.exercises = (obj.exercises || []).map(e => Object.assign({ id: uid(), name: '', pattern: 'other', role: '', metric: 'kg', current: '', target: '', stageNow: 1, stageTarget: 3, nowDesc: '', finishDesc: '', feared: false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '', regs: [], adapt: '', fromWeek: '', toWeek: '' }, e));
+  out.client.screen = Object.assign({ pem: false, neuro: false, flags: false }, out.client.screen || {});
+  out.overrides = obj.overrides || {}; out.reviews = obj.reviews || {};
+  return out;
+}
+function syncRegs() {
+  S.exercises.forEach(e => {
+    if (e.regs && e.regs.length) { const l = e.regs[e.regs.length - 1]; e.current = l.value; e.stageNow = +l.level || 1; e.nowDesc = l.desc; }
+  });
+}
+function persist() { syncRegs();  clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 250); }
+function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), S); }
+function setPath(path, val) {
+  const parts = path.split('.'); let o = S;
+  for (let i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]]; }
+  o[parts[parts.length - 1]] = val;
+}
+
+/* ---------- palette for charts ---------- */
+function palette() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+  return { ink: g('--ink'), muted: g('--muted'), line: g('--line'), soft: g('--soft'), surface: g('--surface'), accent: g('--accent'), warn: g('--warn'), bad: g('--bad') };
+}
+
+/* ---------- small UI builders ---------- */
+const field = (label, path, opts = {}) => {
+  const v = getPath(path); const id = 'f_' + path.replace(/\./g, '_');
+  const hint = opts.hint ? `<span class="hint">${opts.hint}</span>` : '';
+  if (opts.area) return `<label class="field ${opts.cls || ''}" for="${id}"><span class="lab">${label}</span>${hint}<textarea id="${id}" data-k="${path}" rows="${opts.rows || 3}" placeholder="${esc(opts.ph || '')}">${esc(v)}</textarea></label>`;
+  return `<label class="field ${opts.cls || ''}" for="${id}"><span class="lab">${label}</span>${hint}<input id="${id}" data-k="${path}" type="${opts.type || 'text'}" ${opts.type === 'number' ? 'inputmode="decimal" step="any"' : ''} ${opts.min != null ? `min="${opts.min}"` : ''} ${opts.max != null ? `max="${opts.max}"` : ''} value="${esc(v)}" placeholder="${esc(opts.ph || '')}"${opts.rerender ? ' data-rerender="1"' : ''}></label>`;
+};
+const select = (label, path, options, opts = {}) => {
+  const v = getPath(path); const id = 'f_' + path.replace(/\./g, '_');
+  const optHtml = options.map(o => o.group ? `<optgroup label="${esc(o.group)}">${o.items.map(i => `<option value="${esc(i.v)}"${String(i.v) === String(v) ? ' selected' : ''}>${esc(i.t)}</option>`).join('')}</optgroup>` : `<option value="${esc(o.v)}"${String(o.v) === String(v) ? ' selected' : ''}>${esc(o.t)}</option>`).join('');
+  return `<label class="field ${opts.cls || ''}" for="${id}"><span class="lab">${label}</span><select id="${id}" data-k="${path}"${opts.rerender ? ' data-rerender="1"' : ''}${opts.num ? ' data-num="1"' : ''}>${optHtml}</select></label>`;
+};
+const seg = (path, options, opts = {}) => {
+  const v = getPath(path);
+  return `<div class="seg" role="radiogroup" aria-label="${esc(opts.aria || '')}">${options.map(o => `<button type="button" role="radio" aria-checked="${String(o.v) === String(v)}" class="${String(o.v) === String(v) ? 'on' : ''}" data-act="set" data-k="${path}" data-v="${esc(o.v)}"${opts.num ? ' data-num="1"' : ''}>${o.t}${o.d ? `<small>${o.d}</small>` : ''}</button>`).join('')}</div>`;
+};
+const chip = (aid) => { const a = ADAPT[aid]; return a ? `<span class="chip" style="--c:${a.color}">${esc(a.name)}</span>` : ''; };
+const statusPill = (st) => `<span class="pill s-${st.id}">${esc(st.label)}</span>`;
+const patternOptions = () => {
+  const groups = {};
+  Object.entries(PATTERNS).forEach(([k, p]) => { (groups[p.group] = groups[p.group] || []).push({ v: k, t: p.label }); });
+  return Object.entries(groups).map(([g, items]) => ({ group: g, items }));
+};
+const ROLE_OPTS = Object.entries(ROLE_LABEL).map(([v, t]) => ({ v, t }));
+const METRIC_OPTS = Object.entries(METRICS).map(([v, m]) => ({ v, t: m.label }));
+
+/* ---------- steps ---------- */
+const STEPS = [
+  { id: 'client', n: 1, title: 'Client', sub: 'Who are we planning for?', render: renderClient, done: () => !!(S.client.name || '').trim() },
+  { id: 'finish-line', n: 2, title: 'The finish line', sub: 'Paint the picture', render: renderFinish, done: () => finishScore(S) >= 5 },
+  { id: 'demands', n: 3, title: 'Demands & adaptations', sub: 'SAID: what capacity is needed?', render: renderDemands, done: () => S.demands.length > 0 && !!S.adapt.primary },
+  { id: 'targets', n: 4, title: 'Finish-line program', sub: 'Exercises at the goal', render: renderTargets, done: () => S.exercises.length > 0 && S.exercises.every(e => num(e.target) != null && (e.name || '').trim()) },
+  { id: 'starting', n: 5, title: 'Regress to today', sub: 'Work back from the finish line', render: renderStarting, done: () => S.exercises.length > 0 && S.exercises.every(e => num(e.current) != null) },
+  { id: 'defender', n: 6, title: 'Defender & chaos', sub: 'What could get in the way?', render: renderDefender, done: () => (S.defender.barriers || []).length > 0 },
+  { id: 'bridge', n: 7, title: 'Bridge the gap', sub: 'Timeline & structure', render: renderBridge, done: () => { const p = buildPlan(S); return p.series.length > 0 && p.series.every(s => s.status.id === 'ontrack' || s.status.id === 'tight'); } },
+  { id: 'plan', n: 8, title: 'Action plan', sub: 'Generate, edit, export', render: renderPlan, done: () => false }
+];
+const PROMPTS = {
+  'client': ['What matters most to this person right now, and why now?', 'Which biological, psychological and social factors will shape this plan?', 'What have they tried before, and what got in the way?', 'How irritable are their symptoms: how much provokes them, and how long do they take to settle?'],
+  'finish-line': ['If I filmed them at the finish line, what would I see them doing?', 'Who is there with them? Where are they?', 'What would they be able to do that they can’t do today?', 'What would tell them, and you, that they have made it?', 'Is this their goal, or ours? (Motivation 7+ and confidence 7+ is a good sign.)'],
+  'demands': ['Break the finish-line task into movements: lift, carry, step, balance, react.', 'Which capacity runs out first when they try it now: strength, endurance, balance, fitness or confidence?', 'Specific adaptation to imposed demand: if the goal is stairs with a load, train single-leg strength with a load.', 'Can you name one primary adaptation? More goals create distraction.'],
+  'targets': ['What would their program look like once they have reached the goal?', 'Which exercises are the closest match to the real task (pattern, load, speed, range)?', 'Target goal-specific movements at least 1x/week.', 'Is every exercise earning its place?'],
+  'starting': ['Start with the finish-line version of the exercise. What is the smallest change that makes it easier?', 'Change one variable per step: load, reps or time, range or height, support, speed, or movement level.', 'Keep regressing until the bottom step is something they can do well today: RPE 7 or less, green light.', 'Read the chain bottom to top: that is the progression. A step needing more than 4 weeks is too big a jump, so add a step.', 'Which chain is longest? That usually sets the timeline.'],
+  'defender': ['What will stop them reaching the goal? Time, flare-ups, travel, caring, cost?', 'Write down their non-negotiables and work with them, not against them.', 'How often can they realistically train? Stick to what you know they can achieve.', 'What is the plan B for each barrier, decided before it happens?'],
+  'bridge': ['Is the timeline realistic once deloads and life events are counted?', 'Physiology sets a minimum: neural strength gains in 2–4 weeks, hypertrophy from 6–8+ weeks.', 'If it is a stretch, would you extend the timeline or set a closer checkpoint goal?', 'Leave a 10% buffer: realistic goals build confidence.'],
+  'plan': ['Does each mesocycle have one clear SMART goal that steps toward the finish line?', 'Are the most important exercises first, when they are freshest?', 'Does the progression move through the six movement steps?', 'Would the client understand this plan if you handed it to them?']
+};
+
+function currentStep() { const h = (location.hash || '').replace('#', ''); return STEPS.find(s => s.id === h) || STEPS[0]; }
+function go(id) { if (location.hash !== '#' + id) location.hash = id; else renderAll(); }
+
+function renderRail() {
+  const cur = currentStep();
+  document.getElementById('rail').innerHTML = STEPS.map(s => `<a href="#${s.id}" class="step ${s.id === cur.id ? 'cur' : ''} ${s.done() ? 'done' : ''}" ${s.id === cur.id ? 'aria-current="step"' : ''}><span class="num">${s.done() ? '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : s.n}</span><span class="st"><b>${s.title}</b><small>${s.sub}</small></span></a>`).join('');
+}
+function renderRibbon() {
+  const stmt = finishStatement(S), sc = finishScore(S);
+  const lab = sc >= 5 ? 'Vivid' : sc >= 3 ? 'Getting clearer' : 'Vague';
+  document.getElementById('ribbon').innerHTML = stmt
+    ? `<div class="flag" aria-hidden="true">${flagIcon()}</div><div class="rb-text"><span class="eyebrow">Finish line</span><p>${esc(stmt)}</p></div><span class="pill q-${sc >= 5 ? 'good' : sc >= 3 ? 'mid' : 'low'}">${lab} ${sc}/6</span>`
+    : `<div class="flag" aria-hidden="true">${flagIcon()}</div><div class="rb-text"><span class="eyebrow">Finish line</span><p class="muted">Not painted yet. <a href="#finish-line">Start with the client’s finish line</a>.</p></div>`;
+  document.getElementById('caseTag').innerHTML = S.isExample ? '<span class="pill ex">Example case (fictional)</span>' : (S.client.name ? `<span class="pill">${esc(S.client.name)}</span>` : '');
+}
+function flagIcon() { return `<svg viewBox="0 0 28 28" width="26" height="26"><line x1="6" y1="3" x2="6" y2="26" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><g>${[0, 1, 2].map(r => [0, 1, 2, 3].map(c => `<rect x="${7 + c * 4.5}" y="${4 + r * 4.5}" width="4.5" height="4.5" fill="${(r + c) % 2 ? 'transparent' : 'currentColor'}"/>`).join('')).join('')}</g><rect x="7" y="4" width="18" height="13.5" fill="none" stroke="currentColor" stroke-width="1"/></svg>`; }
+
+function renderAll() {
+  const step = currentStep(); LIVE = [];
+  renderRail(); renderRibbon();
+  const main = document.getElementById('stage');
+  main.innerHTML = `<header class="step-head"><span class="eyebrow">Step ${step.n} of ${STEPS.length}</span><h2>${step.title}</h2></header>` + step.render() + navButtons(step);
+  document.getElementById('prompts').innerHTML = `<h3>Reasoning prompts</h3><ul>${(PROMPTS[step.id] || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul>` + asideExtra(step.id);
+  updateLive();
+}
+function navButtons(step) {
+  const i = STEPS.indexOf(step), prev = STEPS[i - 1], next = STEPS[i + 1];
+  return `<nav class="pager">${prev ? `<a class="btn ghost" href="#${prev.id}">← ${prev.title}</a>` : '<span></span>'}${next ? `<a class="btn primary" href="#${next.id}">Next: ${next.title} →</a>` : `<button class="btn primary" data-act="pdf">Export action plan as PDF</button>`}</nav>`;
+}
+function live(sel, fn) { LIVE.push({ sel, fn }); }
+function updateLive() {
+  LIVE.forEach(l => { const el = document.querySelector(l.sel); if (el) el.innerHTML = l.fn(); });
+  renderRail(); renderRibbon();
+}
+
+function screenNote(always) {
+  const sc = S.client.screen || {}, uses = S.adapt.primary === 'confidence' || S.exercises.some(e => e.feared);
+  const out = [];
+  if (sc.pem && (uses || always)) out.push(`<p class="note bad"><b>Post-exertional malaise / ME/CFS flagged.</b> Fixed-increment graded exposure is not appropriate. Use individualised energy management with specialist input${uses ? ', and remove movement confidence from this plan' : ''}.</p>`);
+  if (sc.neuro && (uses || always)) out.push(`<p class="note warn"><b>New or progressive neurological signs flagged.</b> Arrange medical assessment before graded exposure or loading of the affected region.</p>`);
+  if (sc.flags && (uses || always)) out.push(`<p class="note warn"><b>Red flags noted.</b> Confirm medical clearance before starting.</p>`);
+  return out.join('');
+}
+function fearTick(i, from) {
+  const e = S.exercises[i], on = !!e.feared;
+  return `<button type="button" class="tickbox ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-act="fear" data-v="${i}"${from ? ` data-from="${from}"` : ''}><span class="box" aria-hidden="true">${on ? '✓' : ''}</span>Feared or avoided movement</button>`;
+}
+
+/* ---------- Step 1: client ---------- */
+function renderClient() {
+  return `<p class="lede">Start with the person. This planner turns their finish line into a mesocycle-by-mesocycle action plan you can both use.</p>
+  <section class="card"><div class="grid g4">
+    ${field('Client name or initials', 'client.name', { ph: 'e.g. M.S.' })}
+    ${field('Age', 'client.age', { type: 'number', min: 0 })}
+    ${field('Clinician', 'client.clinician', { ph: 'Your name' })}
+    ${field('Date', 'client.date', { type: 'date' })}
+  </div>
+  <div class="grid g2">
+    ${field('Conditions / diagnosis', 'client.conditions', { area: true, rows: 3, ph: 'e.g. Right knee OA, type 2 diabetes' })}
+    ${field('Key context (BPS)', 'client.notes', { area: true, rows: 3, ph: 'Beliefs, work, family, previous activity, what they enjoy' })}
+  </div></section>
+  <section class="card"><h3>Training age</h3><p class="muted small">Sets the starting rep ranges and intensity cues.</p>
+    ${seg('client.trainingAge', [{ v: 'novice', t: 'New to training', d: 'RPE-based, 6–8 reps' }, { v: 'some', t: 'Some experience', d: '≈80% 1RM, 4–6 reps' }, { v: 'experienced', t: 'Experienced', d: '85%+ 1RM, 3–5 reps' }], { aria: 'Training age' })}
+  </section>
+  <section class="card"><h3>Symptom irritability</h3><p class="muted small">Guides how fast to progress. You can change the progression rate in step 7.</p>
+    ${seg('client.irritability', [{ v: 'low', t: 'Low', d: 'Settles quickly' }, { v: 'moderate', t: 'Moderate', d: 'Settles within 24 h' }, { v: 'high', t: 'High', d: 'Easily provoked, slow to settle' }], { aria: 'Irritability' })}
+  </section>
+  <section class="card"><h3>Screening before graded exposure</h3><p class="muted small">Tick anything present. These change or rule out the movement-confidence pathway.</p>
+    <div class="chips">${[['pem', 'Post-exertional malaise / ME/CFS'], ['neuro', 'New or progressive neurological signs'], ['flags', 'Other red flags (unexplained weight loss, night pain, systemic signs)']].map(([k, t]) => `<button type="button" class="tickbox ${S.client.screen[k] ? 'on' : ''}" role="checkbox" aria-checked="${!!S.client.screen[k]}" data-act="screen" data-v="${k}"><span class="box" aria-hidden="true">${S.client.screen[k] ? '✓' : ''}</span>${t}</button>`).join('')}</div>
+    ${screenNote(true)}
+  </section>`;
+}
+
+/* ---------- Step 2: finish line ---------- */
+function renderFinish() {
+  live('#finishCard', () => {
+    const stmt = finishStatement(S), checks = finishChecks(S), sc = checks.filter(c => c.ok).length;
+    const lab = sc >= 5 ? 'Vivid' : sc >= 3 ? 'Getting clearer' : 'Vague';
+    return `<div class="postcard"><div class="pc-top"><span class="flag">${flagIcon()}</span><span class="eyebrow">The painted picture</span><span class="pill q-${sc >= 5 ? 'good' : sc >= 3 ? 'mid' : 'low'}">${lab} · ${sc}/6</span></div>
+      <p class="pc-stmt">${stmt ? esc(stmt) : '<span class="muted">Fill in the prompts and the finish line will appear here in the client’s own words.</span>'}</p>
+      ${S.finish.measure ? `<p class="pc-measure"><b>We’ll know they’ve made it when:</b> ${esc(S.finish.measure)}</p>` : ''}
+      <div class="meter" aria-label="Finish-line quality ${sc} of 6">${checks.map(c => `<span class="${c.ok ? 'ok' : ''}"></span>`).join('')}</div>
+      <ul class="checks">${checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}"><span class="tick" aria-hidden="true">${c.ok ? '✓' : '!'}</span><span><b>${esc(c.label)}</b>${c.ok ? '' : `<small>${esc(c.tip)}</small>`}</span></li>`).join('')}</ul></div>`;
+  });
+  live('#mcNote', () => {
+    const m = +S.finish.motivation, c = +S.finish.confidence;
+    if (c < 7) return `<p class="note warn">Confidence is ${c}/10. Ask “what would make it a ${Math.min(10, c + 2)}?” Consider a closer first checkpoint or more support before shrinking the goal.</p>`;
+    if (m < 7) return `<p class="note warn">Motivation is ${m}/10. Is this really their goal? Explore what matters to them before planning further.</p>`;
+    return `<p class="note good">Motivation and confidence are both 7 or above: a good base to build on.</p>`;
+  });
+  return `<p class="lede">Know where you are going. Help the client describe the finish line in as much detail as possible, as if you could film it. One goal is best.</p>
+  <div class="split">
+    <section class="card">
+      ${field('What will they be doing?', 'finish.doing', { area: true, rows: 2, ph: 'pick up my grandchild off the floor and carry her up the 14 stairs', hint: 'An observable, real-life activity in their words' })}
+      ${field('Where, and with whom?', 'finish.context', { ph: 'at my daughter’s house on babysitting days' })}
+      ${field('How much, how long, how often?', 'finish.howMuch', { ph: 'twice in a row / for 90 minutes / 3 sets of doubles' })}
+      ${field('Without being limited by…', 'finish.notLimitedBy', { ph: 'knee pain / fear of falling / breathlessness' })}
+      ${field('How will it feel?', 'finish.feel', { ph: 'confident, independent, part of the team again' })}
+      ${field('How will we measure it?', 'finish.measure', { area: true, rows: 2, ph: 'Stair climb with 12 kg under 20 s, without being limited by pain at the time or afterwards' })}
+      <div class="grid g2">
+        ${field('Weeks to the finish line', 'finish.weeks', { type: 'number', min: 1, max: 104 })}
+        ${field('Short name for the goal', 'finish.short', { ph: 'carrying Leo up the stairs', hint: 'Used in checkpoint goals' })}
+      </div>
+      <div class="grid g2">
+        <label class="field" for="f_mot"><span class="lab">Motivation <output id="o_mot">${S.finish.motivation}</output>/10</span><input id="f_mot" type="range" min="0" max="10" step="1" data-k="finish.motivation" data-out="o_mot" value="${S.finish.motivation}"></label>
+        <label class="field" for="f_conf"><span class="lab">Confidence <output id="o_conf">${S.finish.confidence}</output>/10</span><input id="f_conf" type="range" min="0" max="10" step="1" data-k="finish.confidence" data-out="o_conf" value="${S.finish.confidence}"></label>
+      </div>
+      <div id="mcNote"></div>
+      <details class="more"><summary>Edit the final wording yourself</summary>${field('Final finish-line statement (overrides the composed version)', 'finish.override', { area: true, rows: 3, ph: 'Leave blank to use the composed statement' })}</details>
+    </section>
+    <div class="stack">
+      <div id="finishCard"></div>
+      <section class="card vv"><h3>Vague vs vivid</h3>
+        <div class="vv-row"><span class="pill q-low">Vague</span><p>Be in less pain.</p></div>
+        <div class="vv-row"><span class="pill q-good">Vivid</span><p>In 12 weeks, pick up my grandkids off the ground and carry them up the stairs without being limited by knee pain.</p></div>
+        <div class="vv-row"><span class="pill q-low">Vague</span><p>Get fitter for tennis.</p></div>
+        <div class="vv-row"><span class="pill q-good">Vivid</span><p>Play 90 minutes of doubles without being limited by fear of falling or shoulder pain.</p></div>
+      </section>
+      ${coachBox('finish')}
+    </div>
+  </div>`;
+}
+
+/* ---------- Step 3: demands ---------- */
+function renderDemands() {
+  live('#needList', () => {
+    const sug = suggestedAdapt(S);
+    if (!sug.length) return '<p class="empty">Select what the body has to do at the finish line to see which capacities it needs.</p>';
+    const max = sug[0].score;
+    return `<ol class="needs">${sug.map(x => `<li><span class="bar" style="--w:${Math.round(x.score / max * 100)}%;--c:${ADAPT[x.id].color}"></span><b>${esc(ADAPT[x.id].name)}</b><small>${esc(x.from.join(' · '))}</small></li>`).join('')}</ol>`;
+  });
+  const sugIds = suggestedAdapt(S).slice(0, 4).map(x => x.id);
+  return `<p class="lede">SAID: the body adapts specifically to the demands placed on it. Break the finish-line task into what the body physically has to do, then choose the adaptations to train.</p>
+  <section class="card"><h3>At the finish line, what does the body have to do?</h3>
+    <div class="chips">${DEMANDS.map(d => `<button type="button" class="tog ${S.demands.includes(d.id) ? 'on' : ''}" aria-pressed="${S.demands.includes(d.id)}" data-act="demand" data-v="${d.id}">${esc(d.label)}</button>`).join('')}</div>
+  </section>
+  <section class="card"><h3>Physical capacities this goal needs</h3><div id="needList"></div></section>
+  ${screenNote(false)}
+  <section class="card"><h3>Choose the adaptations</h3><p class="muted small">One primary adaptation leads the program. Add others the plan should also train. Parameters follow Andy Galpin’s adaptation framework, with PACE progression rules.</p>
+    <div class="adapt-grid">${Object.entries(ADAPT).map(([id, a]) => {
+      const isP = S.adapt.primary === id, isS = (S.adapt.secondary || []).includes(id);
+      return `<article class="adapt ${isP ? 'primary' : ''} ${isS ? 'secondary' : ''}" style="--c:${a.color}">
+        <header><h4>${esc(a.name)}</h4>${sugIds.includes(id) ? '<span class="pill sug">Suggested</span>' : ''}</header>
+        <p class="small">${esc(a.what)}</p>
+        <dl><dt>Intensity</dt><dd>${esc(a.intensity(S.client.trainingAge))}</dd><dt>Volume</dt><dd>${esc(a.sets[0] === a.sets[1] ? a.reps(S.client.trainingAge) : `${a.sets[0]}–${a.sets[1]} ${a.kind === 'intervals' ? 'efforts' : 'sets'} × ${a.reps(S.client.trainingAge)}`)}</dd><dt>Rest</dt><dd>${esc(a.rest)}</dd><dt>Frequency</dt><dd>${esc(a.freqText)}</dd><dt>Time to adapt</dt><dd>~${a.minWeeks}+ weeks</dd><dt>Fatigue</dt><dd>${esc(a.fatigue)}</dd></dl>
+        <p class="tiny muted">${esc(a.note)}</p>${id === 'confidence' ? '<p class="tiny muted">Phases: baseline → consistency → progressive loading → generalise. Tick feared movements in steps 4–5 or in the plan.</p>' : ''}
+        <div class="adapt-btns"><button type="button" class="btn sm ${isP ? 'primary' : 'ghost'}" data-act="primary" data-v="${id}" aria-pressed="${isP}" ${id === 'confidence' && S.client.screen.pem && !isP ? 'disabled title="Not suitable with post-exertional malaise"' : ''}>${isP ? 'Primary' : 'Make primary'}</button><button type="button" class="btn sm ${isS ? 'on' : 'ghost'}" data-act="secondary" data-v="${id}" aria-pressed="${isS}" ${isP ? 'disabled' : ''}>${isS ? 'Also training ✓' : 'Also train'}</button></div>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+/* ---------- Step 4: finish-line program ---------- */
+function renderTargets() {
+  const sugg = S.demands.map(id => DEMANDS.find(d => d.id === id)).filter(d => d && !S.exercises.some(e => e.name.toLowerCase() === d.ex.name.toLowerCase()));
+  return `<p class="lede">Picture the client at the finish line. What exercises would they be doing in the gym to keep that capacity, and at what load or volume? These become the targets the plan bridges towards.</p>
+  ${sugg.length ? `<section class="card soft"><h3>Quick add from the demands you chose</h3><div class="chips">${sugg.map(d => `<button type="button" class="tog add" data-act="addEx" data-v="${d.id}">+ ${esc(d.ex.name)} <small>${esc(d.label)}</small></button>`).join('')}</div></section>` : ''}
+  <div class="ex-list">${S.exercises.map((e, i) => exTargetCard(e, i)).join('') || '<p class="empty card">No exercises yet. Add one below or use the quick add.</p>'}</div>
+  <button type="button" class="btn ghost" data-act="addEx">+ Add exercise</button>`;
+}
+function exTargetCard(e, i) {
+  const lad = ladderFor(e.pattern);
+  return `<section class="card ex"><header class="ex-head"><span class="badge">${i + 1}</span>${field('Exercise', `exercises.${i}.name`, { ph: 'e.g. Step-up (18 cm) holding DB', cls: 'grow' })}<button type="button" class="icon-btn" data-act="delEx" data-v="${i}" aria-label="Remove ${esc(e.name || 'exercise')}">✕</button></header>
+    <div class="grid g4">
+      ${select('Movement pattern', `exercises.${i}.pattern`, patternOptions(), { rerender: true })}
+      ${select('Session role', `exercises.${i}.role`, ROLE_OPTS)}
+      ${select('Measured by', `exercises.${i}.metric`, METRIC_OPTS, { rerender: true })}
+      ${field(`Finish-line target (${METRICS[e.metric] ? METRICS[e.metric].unit : ''})`, `exercises.${i}.target`, { type: 'number', min: 0 })}
+    </div>
+    <div class="grid g2">
+      ${select('Movement level at the finish line', `exercises.${i}.stageTarget`, levelOpts(e), { num: true })}
+      ${field('What it looks like at the finish line', `exercises.${i}.finishDesc`, { ph: 'Carries 12 kg up a flight of stairs, no rail' })}
+    </div>
+    <div class="grid g2">
+      ${select('Training adaptation', `exercises.${i}.adapt`, [{ v: '', t: 'Auto: follows each mesocycle’s emphasis' }].concat(Object.entries(ADAPT).map(([v, a]) => ({ v, t: a.name }))))}
+      <div class="field"><span class="lab">Active weeks</span><div class="range-in"><span>From week</span><input type="number" min="1" max="${totalWeeks(S)}" data-k="exercises.${i}.fromWeek" value="${esc(e.fromWeek)}" placeholder="1" aria-label="From week"><span>to</span><input type="number" min="1" max="${totalWeeks(S)}" data-k="exercises.${i}.toWeek" value="${esc(e.toWeek)}" placeholder="${totalWeeks(S)}" aria-label="To week"></div><span class="hint">Leave blank for the whole program. Use it to phase exercises in or out.</span></div>
+    </div>
+    <div class="fear-row">${fearTick(i)}${e.feared ? field('Confidence target at the finish line (0–10)', `exercises.${i}.confTarget`, { type: 'number', min: 0, max: 10, cls: 'xs-wide' }) : ''}</div></section>`;
+}
+
+/* ---------- Step 5: regress to today ---------- */
+const REGRESS_CHIPS = [['load', 'Load ↓'], ['volume', 'Reps / time ↓'], ['range', 'Range / height ↓'], ['support', 'Add support'], ['speed', 'Remove speed'], ['level', 'Easier movement level']];
+function renderStarting() {
+  S.exercises.forEach((e, i) => {
+    live(`#sum_${i}`, () => chainSummary(i));
+    (e.regs || []).forEach((r, j) => live(`#dur_${i}_${j}`, () => rungDur(i, j)));
+  });
+  return `<p class="lede">Start at the finish line and work backwards. Make the finish-line exercise easier one variable at a time until the bottom step is something the client can do well today. Read bottom to top, that chain <b>is</b> the progression the plan will follow.</p>
+  <div class="ex-list">${S.exercises.map((e, i) => regressCard(e, i)).join('') || '<p class="empty card">Add finish-line exercises in step 4 first.</p>'}</div>
+  <section class="card"><h3>Outcome & clinical measures</h3><p class="muted small">Baseline and finish-line targets you will retest at each checkpoint.</p>
+    <div class="table-wrap"><table class="ocm"><thead><tr><th>Measure</th><th>Baseline</th><th>Finish-line target</th><th>Unit</th><th>Better is</th><th></th></tr></thead><tbody>
+    ${(S.ocms || []).map((o, i) => `<tr><td><input aria-label="Measure name" data-k="ocms.${i}.name" value="${esc(o.name)}"></td><td><input aria-label="Baseline" data-k="ocms.${i}.baseline" value="${esc(o.baseline)}" inputmode="decimal"></td><td><input aria-label="Target" data-k="ocms.${i}.target" value="${esc(o.target)}" inputmode="decimal"></td><td><input aria-label="Unit" data-k="ocms.${i}.unit" value="${esc(o.unit)}" class="xs"></td><td><select aria-label="Direction" data-k="ocms.${i}.better"><option value="higher"${o.better === 'higher' ? ' selected' : ''}>Higher</option><option value="lower"${o.better === 'lower' ? ' selected' : ''}>Lower</option><option value="text"${o.better === 'text' ? ' selected' : ''}>Traffic light / text</option></select></td><td><button type="button" class="icon-btn" data-act="delOcm" data-v="${i}" aria-label="Remove ${esc(o.name)}">✕</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="chips">${OCM_LIB.filter(o => !(S.ocms || []).some(x => x.name === o.name)).map(o => `<button type="button" class="tog add" data-act="addOcm" data-v="${esc(o.name)}">+ ${esc(o.name)}</button>`).join('')}<button type="button" class="tog add" data-act="addOcm">+ Custom</button></div>
+  </section>`;
+}
+function levelOpts(e) { const lad = ladderFor(e.pattern); return STAGES.map((t, k) => ({ v: k + 1, t: usesStages(e.pattern) ? `${k + 1}. ${t}${lad !== STAGES ? ' (e.g. ' + lad[k] + ')' : ''}` : `${k + 1}. ${lad[k]}` })); }
+function regressCard(e, i) {
+  const u = METRICS[e.metric] ? METRICS[e.metric].unit : '', regs = e.regs || [], lever = (METRICS[e.metric] || METRICS.reps).lever;
+  const nR = regs.length + 1;
+  const top = `<li class="rung top" style="--d:${nR}"><span class="rg-ic">${flagIcon()}</span><div class="rg-body"><span class="chg fin">Finish line</span><b>${esc((e.finishDesc || '').trim() || describeRung(e, num(e.target), +e.stageTarget || 1))}</b><small>${fmtNum(num(e.target))} ${u} · level ${e.stageTarget || 1}: ${esc(levelName(e.pattern, +e.stageTarget || 1))} · <a href="#targets">edit in step 4</a></small></div></li>`;
+  const rungs = regs.map((r, j) => {
+    const isToday = j === regs.length - 1;
+    return `<li class="rung ${isToday ? 'today' : ''}" style="--d:${nR - 1 - j}"><span class="rg-ic">${nR - 1 - j}</span><div class="rg-body">
+      <div class="rg-top"><span class="chg">${esc(CHANGE_LABEL[r.change] || 'Change')}</span>${isToday ? '<span class="chg tdy">Today: start here</span>' : ''}<span class="rg-dur" id="dur_${i}_${j}"></span><button type="button" class="icon-btn" data-act="delReg" data-i="${i}" data-v="${j}" aria-label="Remove this step">✕</button></div>
+      <input class="rg-desc" data-k="exercises.${i}.regs.${j}.desc" value="${esc(r.desc)}" aria-label="Step description">
+      <div class="rg-fields"><label>${esc(u)} <input type="number" step="any" data-k="exercises.${i}.regs.${j}.value" value="${esc(r.value == null ? '' : r.value)}"></label><label>Level <select data-k="exercises.${i}.regs.${j}.level" data-num="1">${levelOpts(e).map(o => `<option value="${o.v}"${+r.level === o.v ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label><label>Weeks here <input type="number" min="1" max="20" data-k="exercises.${i}.regs.${j}.stay" value="${esc(r.stay || '')}" placeholder="auto"></label></div>
+    </div></li>`;
+  }).join('');
+  const legacy = regs.length ? '' : `<li class="rung today" style="--d:0"><span class="rg-ic">T</span><div class="rg-body"><div class="rg-top"><span class="chg tdy">Today (assessment)</span></div>
+      <input class="rg-desc" data-k="exercises.${i}.nowDesc" value="${esc(e.nowDesc)}" placeholder="What it looks like today, e.g. bodyweight step-up with rail, yellow light" aria-label="What it looks like today">
+      <div class="rg-fields"><label>${esc(u)} <input type="number" step="any" data-k="exercises.${i}.current" value="${esc(e.current)}"></label><label>Level <select data-k="exercises.${i}.stageNow" data-num="1">${levelOpts(e).map(o => `<option value="${o.v}"${+e.stageNow === o.v ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label></div></div></li>`;
+  const chips = REGRESS_CHIPS.filter(([c]) => !(c === 'load' && lever !== 'i') && !(c === 'volume' && lever === 'i')).map(([c, t]) => `<button type="button" class="tog add" data-act="regress" data-i="${i}" data-v="${c}">${t}</button>`).join('');
+  return `<section class="card ex"><header class="ex-head"><span class="badge">${i + 1}</span><h3>${esc(e.name || 'Untitled exercise')}<small>${esc(PATTERNS[e.pattern] ? PATTERNS[e.pattern].label : '')} · measured in ${esc(u)}</small></h3></header>
+    <div class="split wide-left">
+      <div>
+        <ol class="stairs">${top}${rungs}${legacy}</ol>
+        <div class="regress"><span class="lab">${regs.length ? 'Still too hard for today? Regress one more step:' : 'Work back from the finish line. Regress one step:'}</span><div class="chips">${chips}</div>
+        <div class="chips mt-s"><button type="button" class="btn ghost sm" data-act="suggestChain" data-i="${i}">Suggest a chain from the assessment</button>${regs.length ? `<button type="button" class="btn ghost sm" data-act="clearChain" data-i="${i}">Clear chain</button>` : ''}</div></div>
+      </div>
+      <div><div id="sum_${i}"></div>
+        <div class="fear-box ${e.feared ? 'on' : ''}">${fearTick(i)}${e.feared ? `<div class="grid g2">${field('Confidence now (0–10)', `exercises.${i}.confNow`, { type: 'number', min: 0, max: 10 })}${field('Noticed from week', `exercises.${i}.fearedFrom`, { type: 'number', min: 1, max: totalWeeks(S) })}</div>${field('Prediction to test', `exercises.${i}.prediction`, { ph: 'If I lift 5 kg my back will go and I’ll be in bed for a week', hint: 'What do they think will happen?' })}` : ''}</div>
+      </div>
+    </div></section>`;
+}
+function seriesOf(i) { const p = buildPlan(S); return { p, s: p.series.find(x => x.ex === S.exercises[i]) }; }
+function rungDur(i, j) {
+  const { s } = seriesOf(i); if (!s) return '';
+  const n = s.chain.length, c = n - 2 - j, w = s.durs[c];
+  if (w == null) return '';
+  return w > 4 ? `<span class="pill s-stretch" title="Consider adding an in-between step">≈${w} wks to next step: big jump</span>` : `<span class="muted small">≈${w} wk${w > 1 ? 's' : ''} to next step</span>`;
+}
+function chainSummary(i) {
+  const e = S.exercises[i], { p, s } = seriesOf(i); if (!s) return '';
+  const a = e.assess, regs = e.regs || [];
+  let check = '';
+  if (regs.length && a && (a.value != null || a.level)) {
+    const b = regs[regs.length - 1];
+    const harder = (num(b.value) != null && num(a.value) != null && num(b.value) > num(a.value)) || (+b.level > +a.level);
+    check = harder ? `<p class="note warn">The bottom step is still harder than the assessment (${fmtNum(num(a.value))} ${METRICS[e.metric] ? METRICS[e.metric].unit : ''}, level ${a.level}). Keep regressing.</p>` : `<p class="note good">The bottom step is within today’s assessed capacity.</p>`;
+  }
+  return `${gapBar(e)}<div class="chain-sum"><div><small>Steps to the finish line</small><b>${s.chain.length - 1}</b></div><div><small>Progression weeks needed</small><b>${s.needBuild - 1} of ${s.avail - 1}</b></div><div><small>Finish-line step reached</small><b>week ${s.need > 150 ? '150+' : s.need}</b></div></div>${statusPill(s.status)}${check}`;
+}
+function gapBar(e) {
+  const c = num(e.current), t = num(e.target), u = METRICS[e.metric] ? METRICS[e.metric].unit : '';
+  if (c == null || t == null || !(t > 0)) return '<p class="muted small">Enter today’s value to see the gap.</p>';
+  const pct = Math.max(0, Math.min(100, c / t * 100));
+  return `<div class="gap"><div class="gap-bar"><span style="width:${pct}%"></span></div><div class="gap-lab"><span>Now <b>${fmtNum(c)} ${u}</b></span><span>${Math.round(c / t * 100)}% of the finish line</span><span>Finish <b>${fmtNum(t)} ${u}</b></span></div></div>`;
+}
+
+/* ---------- Step 6: defender ---------- */
+function renderDefender() {
+  const W = totalWeeks(S);
+  return `<p class="lede">Identify the defender: what will stop them reaching the goal? Plan around non-negotiables and decide the solutions before the program starts.</p>
+  <section class="card"><h3>Weekly training frequency</h3><p class="muted small">Stick to what they know they can achieve. Add extra sessions only if time permits.</p>
+    ${seg('defender.freq', [1, 2, 3, 4, 5, 6, 7].map(n => ({ v: n, t: n + 'x' })), { num: true, aria: 'Sessions per week' })}
+    <div class="grid g2 mt">
+      ${select('Session length', 'defender.sessionMins', [30, 45, 60, 75, 90].map(n => ({ v: n, t: n + ' min' })), { num: true })}
+      <div class="field"><span class="lab">Equipment access</span><div class="chips">${[['clinic', 'PACE clinic gym'], ['home', 'Home: bands / DBs'], ['bodyweight', 'Bodyweight only'], ['commercial', 'Commercial gym'], ['pool', 'Pool']].map(([v, t]) => `<button type="button" class="tog ${S.defender.equipment.includes(v) ? 'on' : ''}" aria-pressed="${S.defender.equipment.includes(v)}" data-act="equip" data-v="${v}">${t}</button>`).join('')}</div></div>
+    </div>
+    ${field('Non-negotiables', 'defender.nonNeg', { area: true, rows: 2, ph: 'Work schedule, family time, caring days, religious or cultural commitments' })}
+  </section>
+  <section class="card"><h3>Barriers and solutions (chaos management)</h3>
+    <div class="pairs">${(S.defender.barriers || []).map((b, i) => `<div class="pair"><label class="field"><span class="lab">Barrier</span><textarea rows="2" data-k="defender.barriers.${i}.b">${esc(b.b)}</textarea></label><label class="field"><span class="lab">Solution</span><textarea rows="2" data-k="defender.barriers.${i}.s">${esc(b.s)}</textarea></label><button type="button" class="icon-btn" data-act="delBar" data-v="${i}" aria-label="Remove barrier">✕</button></div>`).join('') || '<p class="empty">No barriers yet. Every plan has at least one.</p>'}</div>
+    <p class="lab mt">Common barriers</p>
+    <div class="chips">${BARRIER_LIB.map((b, i) => `<button type="button" class="tog add" data-act="addBar" data-v="${i}">+ ${esc(b.b)}</button>`).join('')}<button type="button" class="tog add" data-act="addBar">+ Blank</button></div>
+  </section>
+  <section class="card"><h3>Life events on the calendar</h3><p class="muted small">Look ahead and work backwards. Holidays, surgery, busy seasons. These weeks don’t count towards progression.</p>
+    <div class="pairs">${(S.defender.life || []).map((l, i) => `<div class="pair life"><label class="field xs"><span class="lab">Week</span><input type="number" min="1" max="${W}" data-k="defender.life.${i}.week" value="${esc(l.week)}"></label><label class="field"><span class="lab">Event</span><input data-k="defender.life.${i}.label" value="${esc(l.label)}" placeholder="Holiday, surgery, exams…"></label><label class="field"><span class="lab">Training that week</span><select data-k="defender.life.${i}.type"><option value="reduced"${l.type !== 'off' ? ' selected' : ''}>Reduced (minimum dose)</option><option value="off"${l.type === 'off' ? ' selected' : ''}>Week off</option></select></label><button type="button" class="icon-btn" data-act="delLife" data-v="${i}" aria-label="Remove event">✕</button></div>`).join('')}</div>
+    <button type="button" class="btn ghost sm" data-act="addLife">+ Add life event</button>
+  </section>`;
+}
+
+/* ---------- Step 7: bridge ---------- */
+function renderBridge() {
+  const s = S.structure;
+  live('#bridgeOut', bridgeOutput);
+  const focusOpts = Object.entries(ADAPT).map(([v, a]) => ({ v, t: a.name }));
+  return `<p class="lede">Bridge the gap between today’s capacity and the finish line. Choose the structure, then check whether the timeline is realistic once progressive overload, deloads and life events are counted.</p>
+  <section class="card"><h3>Program structure</h3>
+    <div class="mode">
+      <button type="button" class="mode-card ${s.mode === 'meso' ? 'on' : ''}" data-act="set" data-k="structure.mode" data-v="meso" aria-pressed="${s.mode === 'meso'}"><b>Mesocycle</b><span>One training emphasis (${esc(ADAPT[S.adapt.primary] ? ADAPT[S.adapt.primary].name : '')}) reviewed in checkpoint blocks, like the PACE action plan.</span><small>Default</small></button>
+      <button type="button" class="mode-card ${s.mode === 'macro' ? 'on' : ''}" data-act="set" data-k="structure.mode" data-v="macro" aria-pressed="${s.mode === 'macro'}"><b>Macrocycle</b><span>A sequence of mesocycles, each with its own emphasis, e.g. hypertrophy → strength → power.</span></button>
+    </div>
+    ${s.mode === 'meso' ? `<div class="grid g3 mt">
+      <label class="field" for="f_weeks"><span class="lab">Program length: <output id="o_weeks">${s.weeks}</output> weeks</span><input id="f_weeks" type="range" min="4" max="36" step="1" data-k="structure.weeks" data-out="o_weeks" value="${s.weeks}"></label>
+      ${S.adapt.primary === 'confidence' ? `<div class="field"><span class="lab">Checkpoints</span><p class="static small">Follow the 4 graded exposure phases: baseline, consistency, progressive loading, generalise.</p></div>` : select('Checkpoint every', 'structure.checkpoint', [3, 4, 5, 6].map(n => ({ v: n, t: n + ' weeks' })), { num: true })}
+      <div class="field"><span class="lab">Training emphasis</span><p class="static">${chip(S.adapt.primary)} ${(S.adapt.secondary || []).map(chip).join(' ')} <a href="#demands" class="small">Change</a></p></div>
+    </div>` : `<div class="blocks mt">${s.blocks.map((b, i) => `<div class="blk" style="--c:${ADAPT[b.focus] ? ADAPT[b.focus].color : '#888'}"><span class="badge">M${i + 1}</span>${select('Emphasis', `structure.blocks.${i}.focus`, focusOpts)}${field('Weeks', `structure.blocks.${i}.weeks`, { type: 'number', min: 1, max: 16, cls: 'xs' })}<button type="button" class="icon-btn" data-act="delBlock" data-v="${i}" aria-label="Remove mesocycle ${i + 1}" ${s.blocks.length < 2 ? 'disabled' : ''}>✕</button></div>`).join('')}
+      <div class="chips"><button type="button" class="btn ghost sm" data-act="addBlock">+ Add mesocycle</button>
+      ${[['Hypertrophy 8 → Strength 8 → Power 8', [['hypertrophy', 8], ['strength', 8], ['power', 8]]], ['Strength 6 → Power 6', [['strength', 6], ['power', 6]]], ['Muscular endurance 4 → Hypertrophy 6 → Strength 6', [['musc_end', 4], ['hypertrophy', 6], ['strength', 6]]], ['Aerobic base 8 → VO₂max 6', [['aerobic_base', 8], ['vo2', 6]]]].map(([t, arr]) => `<button type="button" class="tog add" data-act="preset" data-v='${JSON.stringify(arr)}'>${t}</button>`).join('')}</div></div>`}
+    <div class="grid g2 mt">
+      <div class="field"><span class="lab">Deload every</span>${seg('structure.deloadEvery', [4, 5, 6, 8].map(n => ({ v: n, t: n + ' wks' })), { num: true, aria: 'Deload frequency' })}<span class="hint">Deload = 70% of normal workload</span></div>
+      <div class="field"><span class="lab">Progression rate</span>${seg('structure.rate', Object.entries(RATES).map(([v, r]) => ({ v, t: r.label, d: r.desc })), { aria: 'Progression rate' })}</div>
+    </div>
+  </section>
+  <div id="bridgeOut"></div>`;
+}
+function bridgeOutput() {
+  const plan = buildPlan(S), P = palette();
+  const need = plan.needOverall, W = plan.W;
+  const ok = need <= W;
+  const counts = { d: plan.weeks.filter(w => w.type === 'deload').length, l: plan.weeks.filter(w => w.type === 'reduced' || w.type === 'off').length };
+  const irrNote = S.client.irritability === 'high' && S.structure.rate !== 'conservative' ? `<p class="note warn">Irritability is high. Consider the conservative progression rate.</p>` : '';
+  const painNote = plan.pain ? `<p class="note warn">Movement confidence is in this plan. Treat the weekly targets as ceilings: progress when the response is familiar and recovery is OK, not because a week has passed.</p>` : '';
+  return `${screenNote(false)}${painNote}<section class="card verdict ${ok ? 'good' : 'warn'}">
+    <div class="big"><span class="eyebrow">Realistic timeline</span><b class="tnum">~${need} weeks</b><small>You have planned ${W} weeks (${plan.trainWeeks} progression weeks, ${counts.d} deload, ${counts.l} life event)</small></div>
+    <div><p>${ok ? `Every finish-line target fits inside ${W} weeks with the current progression rate.` : `At least one target needs more than ${W} weeks. Extend the timeline, add a closer checkpoint goal, or apply the 10% rule to the target.`}</p>
+    ${S.structure.mode === 'meso' && need !== W && need < 60 ? `<button type="button" class="btn ${ok ? 'ghost' : 'primary'} sm" data-act="setWeeks" data-v="${need}">Set program to ${need} weeks</button>` : ''}
+    <p class="small muted">Physiological minimum for the chosen emphasis: ~${plan.minAdapt} weeks.</p></div>
+  </section>${irrNote}
+  <section class="card"><h3>Roadmap</h3><div class="chart-wrap">${roadmapSVG(plan, P)}</div></section>
+  <section class="card"><h3>The bridge: planned capacity as % of the finish line</h3><div class="chart-wrap">${bridgeSVG(plan, P)}</div>
+  <p class="small muted">Each exercise climbs its regression chain from step 5. Time for each step comes from the bigger of: the load or volume change (the % rule, ${Math.round(plan.rate.i * (TA_MULT[plan.ta] || 1) * 100)}% intensity / ${Math.round(plan.rate.v * (TA_MULT[plan.ta] || 1) * 100)}% volume per week for this training age, or the next practical jump${plan.rate.hold > 1 ? ' held 2 weeks' : ''}) and the movement-level change (~${plan.rate.stageWeeks} weeks per level). Spare weeks are spread across the steps as a buffer. Shaded weeks are deloads and life events.</p></section>
+  <section class="card"><h3>Is each target realistic?</h3><div class="feas">${plan.series.map(s => {
+    const u = METRICS[s.ex.metric] ? METRICS[s.ex.metric].unit : '';
+    const showSmart = ['stretch', 'off', 'tight'].includes(s.status.id) && num(s.ex.target) > 0;
+    return `<div class="feas-row"><div><b>${esc(s.ex.name)}</b><small>${fmtNum(num(s.ex.current))} → ${fmtNum(num(s.ex.target))} ${u} · ${s.chain.length - 1} step${s.chain.length > 2 ? 's' : ''}${(s.ex.regs || []).length ? '' : ' (no regression chain yet)'}${s.from > 1 || s.to < W ? ` · weeks ${s.from}–${s.to}` : ''}</small></div><div class="tnum"><small>Progression weeks</small><b>${s.needBuild - 1} of ${s.avail - 1}</b></div><div class="tnum"><small>Finish-line step</small><b>week ${s.need > 150 ? '150+' : s.need}</b></div><div>${statusPill(s.status)}${showSmart ? `<small class="smart">10% rule: set the ${W}-week target at ≈${fmtNum(roundMetric(Math.min(num(s.ex.target), s.smartTarget), s.ex.metric))} ${u}</small>` : ''}</div></div>`;
+  }).join('') || '<p class="empty">Add exercises in steps 4 and 5.</p>'}</div></section>`;
+}
+
+/* ---------- Step 8: plan ---------- */
+function ov(key, gen) { return Object.prototype.hasOwnProperty.call(S.overrides, key) ? S.overrides[key] : gen; }
+function ed(key, gen, tag = 'span', cls = '') { const v = ov(key, gen); const edited = v !== gen; return `<${tag} class="ed ${cls} ${edited ? 'edited' : ''}" contenteditable="true" spellcheck="true" data-ov="${esc(key)}" data-gen="${esc(gen)}">${esc(v)}</${tag}>`; }
+function renderPlan() {
+  const plan = buildPlan(S), P = palette();
+  const stmt = finishStatement(S);
+  const nEdits = Object.keys(S.overrides).length;
+  return `<p class="lede">Your action plan, generated from the steps before. Click any cell to edit it. Edits are kept when you change earlier steps, unless that row is removed.</p>
+  <div class="toolbar"><button type="button" class="btn primary" data-act="pdf">Export as PDF</button>${nEdits ? `<button type="button" class="btn ghost" data-act="resetEdits">Reset ${nEdits} edit${nEdits > 1 ? 's' : ''}</button>` : ''}<button type="button" class="btn ghost claude-only" data-act="coachPlan">Review this plan with Claude</button></div>
+  ${coachBox('plan', true)}
+  <section class="card summary"><div class="sum-grid"><div><span class="eyebrow">Finish line · ${plan.W} weeks</span><p class="pc-stmt sm">${esc(stmt || 'Paint the finish line in step 2.')}</p></div>
+    <div class="sum-stats"><div><small>Motivation</small><b>${S.finish.motivation}/10</b></div><div><small>Confidence</small><b>${S.finish.confidence}/10</b></div><div><small>Sessions</small><b>${S.defender.freq}x/wk</b></div></div></div>
+    <div class="chart-wrap">${roadmapSVG(plan, P)}</div></section>
+  ${plan.pain ? painCard(plan) : ''}
+  ${stepsCard(plan)}
+  ${plan.blocks.map((b, bi) => blockCard(plan, b, bi)).join('')}
+  <section class="card"><h3>Week-by-week targets</h3><div class="table-wrap">${weekGrid(plan)}</div></section>`;
+}
+function stepsCard(plan) {
+  if (!plan.series.length) return '';
+  return `<section class="card"><h3>Progression steps: today to the finish line</h3><p class="small muted">Built from the regression chains in step 5, read bottom to top. Weeks include deloads and life events.</p>
+  <div class="steps-list">${plan.series.map((s, k) => `<div class="sl-row"><div class="sl-name"><span class="sw" style="background:${SERIES_COLORS[k % SERIES_COLORS.length]}"></span><b>${esc(s.ex.name)}</b>${statusPill(s.status)}</div><ol class="sl">${s.steps.map(st => `<li class="${st.top ? 'top' : ''}"><small>Wk ${st.from}${st.to !== st.from ? '–' + st.to : ''}</small><span>${esc(st.desc)}</span></li>`).join('')}${s.reached ? '' : `<li class="miss"><small>After wk ${plan.W}</small><span>${esc(s.chain[s.chain.length - 1].desc)}</span></li>`}</ol></div>`).join('')}</div></section>`;
+}
+function painCard(plan) {
+  const noFear = S.adapt.primary === 'confidence' && !S.exercises.some(e => e.feared);
+  return `${screenNote(false)}<section class="card pain"><h3>Pain-informed progression</h3>
+    ${noFear ? '<p class="note warn">Tick “Feared or avoided movement” on at least one exercise (here in the plan, or in steps 4–5) to add graded exposure rows.</p>' : ''}
+    <p class="small muted">Two progressions run together: physical capacity and protective responses. Pain does not need to be provoked, and success means more capable, confident and less limited, even if some pain remains.</p>
+    <div class="ref3">
+      <div><h4>Ask with every exposure</h4><dl class="qa">${EXPOSURE_QS.map(([k, q]) => `<dt>${k}</dt><dd>${esc(q)}</dd>`).join('')}</dl></div>
+      <div><h4>Progress on the response</h4><table class="ref"><tbody>${PROGRESS_RULES.map(([o, r]) => `<tr><td>${esc(o)}</td><td><b>${esc(r)}</b></td></tr>`).join('')}</tbody></table></div>
+      <div><h4>Flexible baseline</h4><table class="ref"><tbody>${DAY_TYPES.map(([d, t]) => `<tr><td><b>${esc(d)}</b></td><td>${esc(t)}</td></tr>`).join('')}</tbody></table></div>
+    </div></section>`;
+}
+function blockCard(plan, b, bi) {
+  const ad = ADAPT[b.focus];
+  const rv = S.reviews[bi] || {};
+  const mot = rv.mot != null ? rv.mot : (bi === 0 ? S.finish.motivation : '');
+  const conf = rv.conf != null ? rv.conf : (bi === 0 ? S.finish.confidence : '');
+  const fields = ['choice', 'freq', 'intensity', 'volume', 'rest', 'progression'];
+  return `<section class="card block" style="--c:${ad ? ad.color : '#888'}">
+    <header class="blk-head"><div><span class="eyebrow">Mesocycle ${bi + 1} · weeks ${b.start}–${b.end}${b.phaseName ? ' · ' + esc(b.phaseName) : ''}</span><h3>${chip(b.focus)} ${b.deloads.length ? `<span class="pill">Deload wk ${b.deloads.join(', ')}</span>` : ''}</h3></div>
+    <div class="mc"><label>Motivation <input type="number" min="0" max="10" data-k="reviews.${bi}.mot" value="${esc(mot)}" aria-label="Motivation for mesocycle ${bi + 1}">/10</label><label>Confidence <input type="number" min="0" max="10" data-k="reviews.${bi}.conf" value="${esc(conf)}" aria-label="Confidence for mesocycle ${bi + 1}">/10</label></div></header>
+    <div class="smart"><span class="lab">Training SMART goal</span>${ed(`b${bi}|goal`, b.goal, 'p', 'goal')}</div>
+    <div class="table-wrap"><table class="plan"><thead><tr><th>Order</th><th>Choice</th><th>Frequency</th><th>Intensity</th><th>Volume</th><th>Rest</th><th>Progression</th></tr></thead><tbody>
+    ${b.rows.map(r => `<tr class="g-${r.group}"><td class="ord"><b>${esc(r.order)}</b><small>${esc(r.group === 'prep' ? 'Preparation' : ROLE_LABEL[r.group] || '')}</small></td><td>${ed(`b${bi}|${r.key}|choice`, r.choice, 'span', 'strong')}${ed(`b${bi}|${r.key}|sub`, r.sub, 'small', 'sub')}${r.adapt ? chip(r.adapt) : ''}${(r.group !== 'prep' && r.group !== 'exposure') ? (() => { const i = S.exercises.findIndex(e => e.id === r.key); return i >= 0 ? `<div class="row-fear">${fearTick(i, b.start)}</div>` : ''; })() : ''}</td>${fields.slice(1).map(f => `<td>${ed(`b${bi}|${r.key}|${f}`, r[f])}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="chaos"><h4>Chaos management</h4><div class="table-wrap"><table class="plan"><thead><tr><th>Barriers</th><th>Solutions</th></tr></thead><tbody>${b.chaos.map((c, ci) => `<tr><td>${ed(`b${bi}|chaos${ci}|b`, c.b)}</td><td>${ed(`b${bi}|chaos${ci}|s`, c.s)}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Add barriers in step 6.</td></tr>'}</tbody></table></div></div>
+    <div class="close"><label>How close was I to achieving the SMART goal? <input type="number" min="0" max="10" data-k="reviews.${bi}.close" value="${esc(rv.close != null ? rv.close : '')}" aria-label="How close for mesocycle ${bi + 1}">/10</label><span class="muted small">Complete at the week ${b.end} checkpoint</span></div>
+  </section>`;
+}
+function weekGrid(plan) {
+  if (!plan.series.length) return '<p class="empty">No exercises yet.</p>';
+  const typeLab = { build: '', deload: 'D', reduced: 'L', off: 'Off', test: 'Test' };
+  return `<table class="weeks"><thead><tr><th>Exercise</th>${plan.weeks.map(w => `<th class="w-${w.type}" title="${esc(w.label)}">${w.n}<small>${typeLab[w.type]}</small></th>`).join('')}</tr></thead><tbody>
+  ${plan.series.map(s => `<tr><th>${esc(s.ex.name)}<small>${METRICS[s.ex.metric] ? METRICS[s.ex.metric].unit : ''}</small></th>${s.vals.map((v, i) => `<td class="w-${plan.weeks[i].type} tnum" title="${esc(s.descs[i] || '')}">${v == null || plan.weeks[i].type === 'off' ? '–' : fmtNum(roundMetric(v, s.ex.metric))}</td>`).join('')}</tr>`).join('')}
+  </tbody></table><p class="small muted">D = deload week: same load, about 30% fewer sets/reps. L = life event: minimum effective dose, hold loads.${plan.pain ? ' With movement confidence in the plan these are ceilings, not targets to hit on schedule.' : ''}</p>`;
+}
+
+/* ---------- aside extras ---------- */
+function trafficAside() { return `<h3>Pain traffic light</h3><p class="small muted">Judge how pain responds as the movement is performed. No pain scores.</p><ul class="tl">${TRAFFIC.map(([c, n, w, a]) => `<li><span class="dot ${c}"></span><span><b>${n}</b> ${esc(w)}. <i>${esc(a)}</i></span></li>`).join('')}</ul><p class="small muted">${esc(TRAFFIC_AFTER)}</p>`; }
+function asideExtra(id) {
+  if (id === 'targets') return `<h3>Movement progression steps</h3><ol class="steps">${STAGES.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+  if (['defender', 'starting', 'plan', 'bridge'].includes(id)) return trafficAside() + (id === 'starting' ? `<h3>Movement progression steps</h3><ol class="steps">${STAGES.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '') + (id === 'bridge' || id === 'plan' ? `<h3>PACE programming rules</h3><ul><li>Intensity +3%/week</li><li>Volume +5–7%/week</li><li>Deload every 4–8 weeks at 70%</li><li>Rest: 2–5 min strength/power, 1–3 min hypertrophy, 15–90 s endurance</li><li>Most important exercise first</li></ul>` : '');
+  if (id === 'demands') return `<h3>Fatigue type</h3><ul><li><b>Neural</b>: heavy, explosive, maximal intent. Space heavy sessions.</li><li><b>Peripheral</b>: hypertrophy and high-rep work. Manage weekly volume.</li><li><b>Metabolic</b>: intervals, long cardio. Adjust work:rest.</li><li><b>Systemic</b>: everything feels hard. Address sleep, stress, load.</li></ul>`;
+  return '';
+}
+
+/* ---------- Claude coach ---------- */
+function coachBox(kind, compact) {
+  const r = S.coach && S.coach[kind];
+  const btn = kind === 'finish' ? `<button type="button" class="btn ghost sm" data-act="coachFinish">Check my finish line with Claude</button>` : '';
+  if (!r && compact) return `<div class="coach claude-only" id="coach_${kind}" hidden></div>`;
+  return `<section class="card coach claude-only" id="coach_${kind}"><h3>Mentor check</h3>${btn}${r ? coachHtml(kind, r) : `<p class="small muted">Claude reads the ${kind === 'finish' ? 'finish line' : 'plan'} and asks the questions a senior EP would.</p>`}</section>`;
+}
+function coachHtml(kind, r) {
+  if (r.error) return `<p class="note warn">${esc(r.error)}</p>`;
+  const list = (t, a) => a && a.length ? `<h4>${t}</h4><ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  if (kind === 'finish') return `${r.rating ? `<p><span class="pill q-${r.rating >= 4 ? 'good' : r.rating >= 3 ? 'mid' : 'low'}">Mentor rating ${esc(r.rating)}/5</span></p>` : ''}${list('Working well', r.working)}${list('Sharpen', r.sharpen)}${list('Questions to ask the client', r.questions)}${r.example ? `<details class="more"><summary>Show an example rewrite</summary><p class="pc-stmt sm">${esc(r.example)}</p></details>` : ''}`;
+  return `${r.summary ? `<p>${esc(r.summary)}</p>` : ''}${list('Strengths', r.strengths)}${list('Improve', r.improve)}${list('Check before you start', r.check)}`;
+}
+async function askClaude(prompt) {
+  if (!SAMPLE) throw new Error('Claude is not available in this view.');
+  try {
+    if (typeof SAMPLE.json === 'function') { const v = await SAMPLE.json(prompt, { modelTier: 'default' }); if (v && typeof v === 'object') return v; }
+  } catch (e) { if (e && (e.code === 'not_granted' || e.code === 'rate_limited')) throw e; }
+  const r = await SAMPLE(prompt, { modelTier: 'default' });
+  const t = (r && r.text) || ''; const m = t.match(/\{[\s\S]*\}/);
+  return JSON.parse(m ? m[0] : t);
+}
+function caseSummary() {
+  const c = S.client, f = S.finish;
+  return `Client: ${c.name || 'unnamed'}, age ${c.age || '?'}. Conditions: ${c.conditions || 'not given'}. Context: ${c.notes || 'not given'}. Training age: ${c.trainingAge}. Irritability: ${c.irritability}.
+Finish-line fields: doing="${f.doing}"; where/with whom="${f.context}"; how much="${f.howMuch}"; without being limited by="${f.notLimitedBy}"; feel="${f.feel}"; measure="${f.measure}"; weeks=${f.weeks}; motivation=${f.motivation}/10; confidence=${f.confidence}/10.
+Composed finish line: "${finishStatement(S)}"
+Screening: PEM/ME-CFS=${!!S.client.screen.pem}, new neuro signs=${!!S.client.screen.neuro}, red flags=${!!S.client.screen.flags}.
+Feared/avoided movements: ${S.exercises.filter(e => e.feared).map(e => `${e.name} (confidence ${e.confNow || '?'} -> ${e.confTarget || '?'}/10, prediction: ${e.prediction || 'not recorded'}, from week ${e.fearedFrom || 1})`).join('; ') || 'none'}.`;
+}
+async function coach(kind) {
+  const box = document.getElementById('coach_' + kind);
+  if (box) { box.hidden = false; box.innerHTML = '<h3>Mentor check</h3><p class="muted small">Claude is reading the case…</p>'; }
+  let prompt;
+  if (kind === 'finish') {
+    prompt = `You are a senior exercise physiologist at PACE Health (Australia) mentoring a newly graduated EP. The EP is writing a client's "finish line": a vivid, specific, measurable picture of what the client will be able to do at the end of the program, so the program can follow the SAID principle. Good: "In 12 weeks pick up my grandchildren off the ground and carry them up the stairs without being limited by knee pain". Poor: "be in less pain". PACE never uses pain scores (e.g. "pain ≤3/10"): pain is described as "without being limited by pain at the time or afterwards", and in sessions with a traffic light (green = tolerable or easing as the movement is performed, yellow = no change, red = getting worse). Flag any pain score and never suggest one.
+${caseSummary()}
+Reply with JSON only, no prose: {"rating": integer 1-5, "working": [up to 3 strings], "sharpen": [up to 4 strings], "questions": [3-5 open, motivational-interviewing-style questions the EP could ask the client to paint a clearer picture], "example": "one rewritten finish line in the client's voice using only details given; put anything missing in [square brackets]"}. Each string under 30 words. Australian spelling.`;
+  } else {
+    const plan = buildPlan(S);
+    const ex = plan.series.map(s => `${s.ex.name} (${PATTERNS[s.ex.pattern] ? PATTERNS[s.ex.pattern].label : s.ex.pattern}, role ${exRole(s.ex)}): now ${s.ex.current} -> finish ${s.ex.target} ${METRICS[s.ex.metric] ? METRICS[s.ex.metric].unit : ''}, movement level ${s.ex.stageNow}->${s.ex.stageTarget}, needs ~${s.need} wks, status ${s.status.label}`).join('\n');
+    const blocks = plan.blocks.map((b, bi) => `Mesocycle ${bi + 1} wk ${b.start}-${b.end}, emphasis ${ADAPT[b.focus] ? ADAPT[b.focus].name : b.focus}. Goal: ${ov(`b${bi}|goal`, b.goal)}\n` + b.rows.map(r => `  ${r.order} ${ov(`b${bi}|${r.key}|choice`, r.choice)} | ${ov(`b${bi}|${r.key}|freq`, r.freq)} | ${ov(`b${bi}|${r.key}|intensity`, r.intensity)} | ${ov(`b${bi}|${r.key}|volume`, r.volume)} | rest ${ov(`b${bi}|${r.key}|rest`, r.rest)}`).join('\n')).join('\n');
+    prompt = `You are a senior exercise physiologist at PACE Health (Australia) reviewing an exercise action plan written by a new EP. Judge it on: specificity to the finish line (SAID), choice of physiological adaptations, progressive overload and realistic timelines (PACE rules: intensity +3%/wk, volume +5-7%/wk, deload every 4-8 wks at 70%), exercise order (most important first), the six movement progression steps, and chaos management. If movement confidence / graded exposure is used, also judge it against contemporary persistent-pain practice: progression contingent on response not time, no requirement to provoke pain, before/during/after prediction testing, flexible baseline for good and difficult days, and appropriate screening (e.g. post-exertional malaise). PACE never uses pain scores (e.g. "pain ≤3/10"); pain is monitored with a traffic light (green = tolerable or easing as the movement is performed, yellow = no change, red = getting worse). Flag any pain score and never suggest one.
+${caseSummary()}
+Task demands selected: ${S.demands.map(id => (DEMANDS.find(d => d.id === id) || {}).label).join(', ')}. Primary adaptation: ${S.adapt.primary}; secondary: ${(S.adapt.secondary || []).join(', ') || 'none'}. Frequency ${S.defender.freq}x/wk, ${S.defender.sessionMins} min. Barriers: ${(S.defender.barriers || []).map(b => b.b).join('; ')}.
+Exercises:\n${ex}\nPlan (${plan.W} weeks, realistic estimate ${plan.needOverall} weeks):\n${blocks}
+Reply with JSON only: {"summary": "2 sentences", "strengths": [up to 3], "improve": [up to 5 specific changes], "check": [up to 3 safety or screening checks]}. Each string under 35 words. Australian spelling.`;
+  }
+  try {
+    const r = await askClaude(prompt);
+    S.coach = S.coach || {}; S.coach[kind] = r; persist();
+  } catch (e) {
+    S.coach = S.coach || {}; S.coach[kind] = { error: e && e.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : e && e.code === 'not_granted' ? 'Claude access was not granted for this page.' : 'Claude could not review this right now. Try again shortly.' };
+  }
+  if (box) box.innerHTML = `<h3>Mentor check</h3>${kind === 'finish' ? '<button type="button" class="btn ghost sm" data-act="coachFinish">Check again</button>' : ''}${coachHtml(kind, S.coach[kind])}`;
+}
+
+/* ---------- toast ---------- */
+function toast(msg, ms = 3500) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, ms); }
+
+/* ---------- actions ---------- */
+const ACT = {
+  set(el) { let v = el.dataset.v; if (el.dataset.num) v = +v; setPath(el.dataset.k, v); changed(true); },
+  demand(el) { const id = el.dataset.v, i = S.demands.indexOf(id); if (i >= 0) S.demands.splice(i, 1); else S.demands.push(id); changed(true); },
+  primary(el) {
+    const id = el.dataset.v; S.adapt.primary = id; S.adapt.secondary = (S.adapt.secondary || []).filter(x => x !== id);
+    if (id === 'confidence' && S.structure.rate !== 'conservative') { S.structure.rate = 'conservative'; toast('Progression rate set to conservative. You can change it in step 7.'); }
+    changed(true);
+  },
+  fear(el) {
+    const e = S.exercises[+el.dataset.v]; if (!e) return;
+    e.feared = !e.feared;
+    if (e.feared) { e.fearedFrom = el.dataset.from ? +el.dataset.from : (+e.fearedFrom || 1); toast(el.dataset.from ? `Graded exposure for ${e.name} added from week ${e.fearedFrom}.` : `${e.name} marked as feared or avoided.`); }
+    changed(true);
+  },
+  screen(el) { const k = el.dataset.v; S.client.screen[k] = !S.client.screen[k]; changed(true); },
+  secondary(el) { const id = el.dataset.v, a = S.adapt.secondary = S.adapt.secondary || []; const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); changed(true); },
+  addEx(el) {
+    const d = el.dataset.v ? DEMANDS.find(x => x.id === el.dataset.v) : null;
+    const base = d ? d.ex : { name: '', pattern: 'lb_push', metric: 'kg' };
+    S.exercises.push({ id: uid(), name: base.name, pattern: base.pattern, role: PATTERNS[base.pattern].role, metric: base.metric, current: '', target: '', stageNow: 1, stageTarget: 4, nowDesc: '', finishDesc: '', feared: d ? d.id === 'feared' : false, fearedFrom: 1, confNow: '', confTarget: '', prediction: '' });
+    changed(true);
+  },
+  delEx(el) { const i = +el.dataset.v; const id = S.exercises[i] && S.exercises[i].id; S.exercises.splice(i, 1); Object.keys(S.overrides).forEach(k => { if (id && k.includes(id)) delete S.overrides[k]; }); changed(true); },
+  stage(el) { S.exercises[+el.dataset.i].stageNow = +el.dataset.v; changed(true); },
+  regress(el) {
+    const e = S.exercises[+el.dataset.i], c = el.dataset.v; e.regs = e.regs || [];
+    if (!e.regs.length) e.assess = { value: num(e.current), level: +e.stageNow || 1, desc: e.nowDesc || '' };
+    const base = e.regs.length ? e.regs[e.regs.length - 1] : { value: e.target, level: e.stageTarget, notes: [] };
+    let v = num(base.value), lvl = +base.level || 1; const notes = (base.notes || []).slice();
+    if (c === 'load' || c === 'volume' || (c === 'range' && e.metric === 'cm')) v = v == null ? null : lowerValue(v, e.metric);
+    if (c === 'level') lvl = Math.max(1, lvl - 1);
+    if (c === 'speed') { if (lvl === 6) lvl = 5; notes.push('controlled speed'); }
+    if (c === 'range' && e.metric !== 'cm') notes.push('reduced range');
+    if (c === 'support') notes.push('with hand support');
+    e.regs.push({ id: uid(), value: v, level: lvl, desc: describeRung(e, v, lvl, notes.join(', ')), change: c, notes, stay: '' });
+    changed(true);
+  },
+  suggestChain(el) {
+    const e = S.exercises[+el.dataset.i];
+    if (!e.regs || !e.regs.length) e.assess = { value: num(e.current), level: +e.stageNow || 1, desc: e.nowDesc || '' };
+    if (e.assess.value == null && num(e.target) != null) { toast('Enter today’s assessed value first (the “Today” step), then suggest a chain.'); return; }
+    e.regs = suggestRegs(Object.assign({}, e, { current: e.assess.value, stageNow: e.assess.level, nowDesc: e.assess.desc, regs: [] }), S);
+    changed(true); toast('Suggested chain added. Edit each step so it changes one thing at a time.');
+  },
+  clearChain(el) {
+    const e = S.exercises[+el.dataset.i];
+    if (e.assess) { e.current = e.assess.value; e.stageNow = e.assess.level; e.nowDesc = e.assess.desc; }
+    e.regs = []; changed(true);
+  },
+  delReg(el) { const e = S.exercises[+el.dataset.i]; e.regs.splice(+el.dataset.v, 1); if (!e.regs.length && e.assess) { e.current = e.assess.value; e.stageNow = e.assess.level; e.nowDesc = e.assess.desc; } changed(true); },
+  addOcm(el) { const o = OCM_LIB.find(x => x.name === el.dataset.v) || { name: '', unit: '', better: 'higher' }; S.ocms.push({ name: o.name, baseline: '', target: '', unit: o.unit, better: o.better }); changed(true); },
+  delOcm(el) { S.ocms.splice(+el.dataset.v, 1); changed(true); },
+  equip(el) { const a = S.defender.equipment, i = a.indexOf(el.dataset.v); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.v); changed(true); },
+  addBar(el) { const b = el.dataset.v != null && el.dataset.v !== '' ? BARRIER_LIB[+el.dataset.v] : { b: '', s: '' }; S.defender.barriers.push({ b: b.b, s: b.s }); changed(true); },
+  delBar(el) { S.defender.barriers.splice(+el.dataset.v, 1); changed(true); },
+  addLife() { S.defender.life.push({ week: Math.min(totalWeeks(S), 6), label: '', type: 'reduced' }); changed(true); },
+  delLife(el) { S.defender.life.splice(+el.dataset.v, 1); changed(true); },
+  addBlock() { S.structure.blocks.push({ focus: 'strength', weeks: 6 }); changed(true); },
+  delBlock(el) { if (S.structure.blocks.length > 1) S.structure.blocks.splice(+el.dataset.v, 1); changed(true); },
+  preset(el) { S.structure.blocks = JSON.parse(el.dataset.v).map(([focus, weeks]) => ({ focus, weeks })); changed(true); },
+  setWeeks(el) { S.structure.weeks = +el.dataset.v; S.finish.weeks = +el.dataset.v; changed(true); },
+  resetEdits() { S.overrides = {}; changed(true); toast('Edits cleared. The plan is back to the generated version.'); },
+  example(el) { const pain = el.dataset.v === 'pain'; if (!S.isExample && !armed(el, 'Click again to replace')) return; S = pain ? painExampleCase() : exampleCase(); const m = el.closest('details'); if (m) m.open = false; changed(true); go('client'); toast(pain ? 'Persistent pain example loaded (fictional).' : 'Example case loaded (fictional).'); },
+  newCase(el) { if (!armed(el, 'Click again to clear')) return; S = blankCase(); changed(true); go('client'); toast('New blank case started.'); },
+  saveCase() { saveFile(`${slug()}-case.json`, JSON.stringify(S, null, 2)); },
+  openCase() { document.getElementById('fileIn').click(); },
+  pdf() { exportPDF(); },
+  coachFinish() { coach('finish'); },
+  coachPlan() { coach('plan'); }
+};
+function armed(el, label) {
+  if (el.dataset.armed === '1') { el.dataset.armed = ''; el.textContent = el.dataset.orig; return true; }
+  el.dataset.orig = el.textContent; el.dataset.armed = '1'; el.textContent = label; el.classList.add('armed');
+  setTimeout(() => { if (el.dataset.armed === '1') { el.dataset.armed = ''; el.textContent = el.dataset.orig; el.classList.remove('armed'); } }, 3000);
+  return false;
+}
+function slug() { return ((S.client.name || 'client').replace(/\(.*?\)/g, '').trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'client'); }
+function changed(rerender) { persist(); if (rerender) renderAll(); else updateLive(); }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); fn(el); }
+});
+function onField(e) {
+  const el = e.target;
+  if (el.dataset && el.dataset.ov != null) return;
+  if (!el.dataset || !el.dataset.k) return;
+  let v = el.value;
+  if (el.type === 'number' || el.type === 'range' || el.dataset.num) v = v === '' ? '' : +v;
+  setPath(el.dataset.k, v);
+  if (el.dataset.out) { const o = document.getElementById(el.dataset.out); if (o) o.textContent = v; }
+  if (el.dataset.k === 'finish.weeks' && S.structure.mode === 'meso' && +v > 0) S.structure.weeks = +v;
+  if (el.dataset.k === 'structure.weeks' && +v > 0) S.finish.weeks = +v;
+  persist();
+  if (el.dataset.rerender && e.type === 'change') renderAll(); else updateLive();
+}
+document.addEventListener('input', onField);
+document.addEventListener('change', e => { if (e.target.tagName === 'SELECT' || e.target.dataset.rerender) onField(e); });
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || el.dataset.ov == null) return;
+  const t = el.innerText.replace(/\n+$/, '');
+  if (t === el.dataset.gen) delete S.overrides[el.dataset.ov]; else S.overrides[el.dataset.ov] = t;
+  el.classList.toggle('edited', t !== el.dataset.gen); persist();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ov != null && !e.shiftKey) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('paste', e => { const el = e.target.closest && e.target.closest('[data-ov]'); if (!el) return; e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
+window.addEventListener('hashchange', () => { renderAll(); const s = document.getElementById('stage'); if (s) s.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+document.getElementById('fileIn').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { const obj = mergeCase(JSON.parse(r.result)); if (!obj || !obj.finish) throw new Error(); S = obj; changed(true); toast('Case opened.'); } catch (err) { toast('That file isn’t a saved case from this planner.'); } e.target.value = ''; };
+  r.readAsText(f);
+});
+
+/* ---------- capabilities ---------- */
+function initCaps(tries = 0) {
+  const c = window.claude;
+  if (c && typeof c.use === 'function') {
+    c.use('downloads').then(ns => { DL = ns; }).catch(() => { });
+    c.use('sample').then(ns => { SAMPLE = ns; document.body.classList.toggle('has-claude', !!ns); }).catch(() => { });
+  } else if (tries < 20) setTimeout(() => initCaps(tries + 1), 500);
+}
+async function saveFile(filename, data) {
+  if (DL) {
+    try { await DL.save({ filename, data }); toast('Saved ' + filename); return; }
+    catch (e) { if (e && e.code === 'declined') { toast('Download cancelled.'); return; } if (e && e.code === 'rate_limited') { toast('A download prompt is already open.'); return; } }
+  }
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/octet-stream' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('Downloading ' + filename + '. If nothing happens, open this page from claude.ai.');
+  } catch (e) { toast('Downloads are not available in this view.'); }
+}
+
+/* ---------- PDF ---------- */
+function pdfSafe(s) {
+  return String(s == null ? '' : s).replace(/→/g, '->').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≈/g, '~').replace(/−/g, '-').replace(/[✓✔]/g, '').replace(/₂/g, '2').replace(/[^\x00-\xFF–—‘’“”•…€]/g, '');
+}
+function hexRgb(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+function tint(rgb, t) { return rgb.map(c => Math.round(c + (255 - c) * t)); }
+async function exportPDF() {
+  const J = window.jspdf;
+  if (!J || !J.jsPDF) { toast('The PDF tool did not load. Check your connection and reload the page.'); return; }
+  toast('Building PDF…', 1500);
+  const plan = buildPlan(S), T = pdfSafe;
+  const doc = new J.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const PW = 297, PH = 210, M = 12;
+  const NAVY = [22, 54, 92], ORANGE = [229, 116, 42], INK = [21, 33, 47], MUTED = [91, 107, 124], LINE = [217, 224, 232], SOFT = [238, 242, 247];
+  const name = S.client.name || 'Client';
+  const header = (title) => {
+    doc.setFillColor(...NAVY); doc.rect(0, 0, PW, 16, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(T(title), M, 10.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    doc.text(T(`${name}${S.client.date ? '  ·  ' + S.client.date : ''}${S.client.clinician ? '  ·  EP: ' + S.client.clinician : ''}`), PW - M, 10.5, { align: 'right' });
+    doc.setTextColor(...INK);
+  };
+  const eyebrow = (t, x, y) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...ORANGE); doc.text(T(t.toUpperCase()), x, y); doc.setTextColor(...INK); };
+  const tableBase = { styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1.8, textColor: INK, lineColor: LINE, lineWidth: 0.2, valign: 'top' }, headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [248, 250, 252] }, margin: { left: M, right: M } };
+
+  // Page 1
+  header('Exercise Action Plan');
+  eyebrow('The finish line', M, 25);
+  const stmt = T(finishStatement(S) || 'Finish line not yet written.');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
+  const lines = doc.splitTextToSize(stmt, 178);
+  const boxH = lines.length * 5.6 + 8 + (S.finish.measure ? 10 : 0);
+  doc.setFillColor(...SOFT); doc.setDrawColor(...ORANGE); doc.setLineWidth(0.8); doc.roundedRect(M, 28, 186, boxH, 2, 2, 'F'); doc.line(M, 28, M, 28 + boxH);
+  doc.setTextColor(...NAVY); doc.text(lines, M + 5, 35);
+  if (S.finish.measure) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(T('Measured by: ' + S.finish.measure), 176), M + 5, 35 + lines.length * 5.6 + 2); }
+  // stats
+  const sx = 206, stats = [['Motivation', `${S.finish.motivation}/10`], ['Confidence', `${S.finish.confidence}/10`], ['Timeline', `${plan.W} weeks`], ['Sessions', `${S.defender.freq}x/wk`]];
+  stats.forEach(([k, v], i) => { const x = sx + (i % 2) * 40, y = 28 + Math.floor(i / 2) * 17; doc.setFillColor(...SOFT); doc.roundedRect(x, y, 37, 14, 1.5, 1.5, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED); doc.text(k.toUpperCase(), x + 3, y + 4.5); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(v, x + 3, y + 11); });
+  doc.setTextColor(...INK);
+  let y = Math.max(28 + boxH, 62) + 8;
+  eyebrow('Physical capacity needed (SAID)', M, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+  const capTxt = `Primary: ${ADAPT[S.adapt.primary] ? ADAPT[S.adapt.primary].name : '-'}${(S.adapt.secondary || []).length ? '   Also training: ' + S.adapt.secondary.map(a => ADAPT[a] ? ADAPT[a].name : a).join(', ') : ''}`;
+  doc.text(T(capTxt), M, y + 5);
+  const dem = S.demands.map(id => (DEMANDS.find(d => d.id === id) || {}).label).filter(Boolean).join(' · ');
+  if (dem) { doc.setTextColor(...MUTED); doc.text(doc.splitTextToSize(T('Task demands: ' + dem), PW - 2 * M), M, y + 10); doc.setTextColor(...INK); }
+  y += dem ? 15 : 10;
+  doc.autoTable(Object.assign({}, tableBase, {
+    startY: y, head: [['Exercise', 'Pattern', 'Now', 'Finish line', 'Progression', 'By week ' + plan.W]],
+    body: plan.series.map(s => { const u = METRICS[s.ex.metric] ? METRICS[s.ex.metric].unit : ''; return [T(s.ex.name), T(PATTERNS[s.ex.pattern] ? PATTERNS[s.ex.pattern].label : ''), T(`${fmtNum(num(s.ex.current))} ${u}${s.ex.nowDesc ? '\n' + s.ex.nowDesc : ''}`), T(`${fmtNum(num(s.ex.target))} ${u}${s.ex.finishDesc ? '\n' + s.ex.finishDesc : ''}`), T(`${s.chain.length - 1} step${s.chain.length > 2 ? 's' : ''}; level ${s.ex.stageNow} -> ${s.ex.stageTarget}${s.from > 1 || s.to < plan.W ? `; weeks ${s.from}-${s.to}` : ''}`), T(s.status.label)]; }),
+    columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold' }, 1: { cellWidth: 36 }, 2: { cellWidth: 52 }, 3: { cellWidth: 52 }, 4: { cellWidth: 55 } }
+  }));
+  // Page 2: roadmap + bridge
+  doc.addPage(); header('Roadmap: from now to the finish line');
+  pdfRoadmap(doc, plan, M + 14, 30, PW - 2 * M - 34);
+  eyebrow('The bridge: planned capacity as % of the finish line', M, 82);
+  pdfBridge(doc, plan, M, 86, PW - 2 * M, 78);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...INK);
+  const sumTxt = `Realistic timeline: ~${plan.needOverall} weeks. Planned: ${plan.W} weeks (${plan.trainWeeks} progression weeks, deload every ${S.structure.deloadEvery} weeks at 70%). Progression: ${plan.rate.label} (intensity +${Math.round(plan.rate.i * 100)}%/wk, volume +${Math.round(plan.rate.v * 100)}%/wk).`;
+  doc.text(doc.splitTextToSize(T(sumTxt), PW - 2 * M), M, 176);
+  if (S.defender.nonNeg) { doc.setTextColor(...MUTED); doc.text(doc.splitTextToSize(T('Non-negotiables: ' + S.defender.nonNeg), PW - 2 * M), M, 186); }
+
+  // Block pages
+  plan.blocks.forEach((b, bi) => {
+    doc.addPage();
+    const ad = ADAPT[b.focus];
+    header(`Mesocycle ${bi + 1} (weeks ${b.start}–${b.end})  ·  ${ad ? ad.name : ''}${b.phaseName ? '  ·  ' + b.phaseName : ''}`);
+    const rv = S.reviews[bi] || {};
+    const mot = rv.mot != null && rv.mot !== '' ? rv.mot : (bi === 0 ? S.finish.motivation : '____'), conf = rv.conf != null && rv.conf !== '' ? rv.conf : (bi === 0 ? S.finish.confidence : '____');
+    eyebrow('Training SMART goal', M, 24);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...NAVY);
+    const gl = doc.splitTextToSize(T(ov(`b${bi}|goal`, b.goal)), 200); doc.text(gl, M, 29.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...INK);
+    doc.text(T(`Motivation ${mot}/10`), 228, 26); doc.text(T(`Confidence ${conf}/10`), 228, 32);
+    const sy = 29.5 + gl.length * 4.8 + 2;
+    doc.autoTable(Object.assign({}, tableBase, {
+      startY: sy, styles: Object.assign({}, tableBase.styles, { fontSize: 7.8, cellPadding: 1.4 }), head: [['Order', 'Choice', 'Frequency', 'Intensity', 'Volume', 'Rest', 'Progression']],
+      body: b.rows.map(r => [T(r.order), T(ov(`b${bi}|${r.key}|choice`, r.choice) + '\n' + ov(`b${bi}|${r.key}|sub`, r.sub)), T(ov(`b${bi}|${r.key}|freq`, r.freq)), T(ov(`b${bi}|${r.key}|intensity`, r.intensity)), T(ov(`b${bi}|${r.key}|volume`, r.volume)), T(ov(`b${bi}|${r.key}|rest`, r.rest)), T(ov(`b${bi}|${r.key}|progression`, r.progression))]),
+      columnStyles: { 0: { cellWidth: 14, fontStyle: 'bold' }, 1: { cellWidth: 58 }, 2: { cellWidth: 24 }, 3: { cellWidth: 50 }, 4: { cellWidth: 40 }, 5: { cellWidth: 20 } },
+      didParseCell: (d) => { if (d.section === 'body' && d.row.index < 2) d.cell.styles.textColor = MUTED; if (d.section === 'body' && b.rows[d.row.index] && b.rows[d.row.index].group === 'exposure') d.cell.styles.fillColor = [248, 236, 242]; }
+    }));
+    let cy = doc.lastAutoTable.finalY + 5;
+    if (cy > PH - 45) { doc.addPage(); header(`Mesocycle ${bi + 1}: chaos management`); cy = 24; }
+    doc.autoTable(Object.assign({}, tableBase, { startY: cy, head: [['Chaos management: barriers', 'Solutions']], body: b.chaos.map((c, ci) => [T(ov(`b${bi}|chaos${ci}|b`, c.b)), T(ov(`b${bi}|chaos${ci}|s`, c.s))]), headStyles: { fillColor: ORANGE, textColor: 255, fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 80, fontStyle: 'bold' } } }));
+    let fy = doc.lastAutoTable.finalY + 8; if (fy > PH - 14) { doc.addPage(); header(`Mesocycle ${bi + 1}: review`); fy = 26; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...NAVY);
+    doc.text(T(`How close was I to achieving the SMART goal?   ${rv.close != null && rv.close !== '' ? rv.close : '______'}/10`), M, fy);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED); doc.text(T(`Review at the week ${b.end} checkpoint.`), M, fy + 5);
+  });
+
+  // Pain-informed reference page
+  if (plan.pain) {
+    doc.addPage(); header('Pain-informed progression');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...INK);
+    doc.text(doc.splitTextToSize(T('Two progressions run together: physical capacity and protective responses. Pain does not need to be provoked. Success means more capable, more confident and less limited, even if some pain remains.'), PW - 2 * M), M, 24);
+    doc.autoTable(Object.assign({}, tableBase, { startY: 32, head: [['Ask with every exposure', '']], body: EXPOSURE_QS.map(([k, q]) => [k, T(q)]), columnStyles: { 0: { cellWidth: 34, fontStyle: 'bold' } } }));
+    doc.autoTable(Object.assign({}, tableBase, { startY: doc.lastAutoTable.finalY + 5, head: [['What we notice', 'What we do']], body: PROGRESS_RULES.map(r => r.map(T)), columnStyles: { 0: { cellWidth: 120 } } }));
+    doc.autoTable(Object.assign({}, tableBase, { startY: doc.lastAutoTable.finalY + 5, head: [['Day type', 'Approach']], body: DAY_TYPES.map(r => r.map(T)), headStyles: { fillColor: ORANGE, textColor: 255, fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 34, fontStyle: 'bold' } } }));
+    const sn = [S.client.screen.pem ? 'Post-exertional malaise / ME/CFS flagged: graded exposure not appropriate; use individualised energy management.' : '', S.client.screen.neuro ? 'New or progressive neurological signs flagged: medical assessment first.' : '', S.client.screen.flags ? 'Red flags noted: confirm medical clearance.' : ''].filter(Boolean);
+    if (sn.length) { doc.setTextColor(...[192, 57, 43]); doc.setFont('helvetica', 'bold'); doc.text(doc.splitTextToSize(T(sn.join('  ')), PW - 2 * M), M, doc.lastAutoTable.finalY + 8); }
+  }
+
+  // Week grid + reference
+  doc.addPage(); header('Week-by-week targets');
+  const wk = plan.weeks;
+  const tl = { build: '', deload: 'D', reduced: 'L', off: 'Off', test: 'Test' };
+  doc.autoTable(Object.assign({}, tableBase, {
+    startY: 22, styles: Object.assign({}, tableBase.styles, { fontSize: wk.length > 16 ? 6.5 : 8, cellPadding: 1.2, halign: 'center' }),
+    head: [['Exercise'].concat(wk.map(w => `${w.n}${tl[w.type] ? '\n' + tl[w.type] : ''}`))],
+    body: plan.series.map(s => [T(`${s.ex.name} (${METRICS[s.ex.metric] ? METRICS[s.ex.metric].unit : ''})`)].concat(s.vals.map((v, i) => v == null || wk[i].type === 'off' ? '-' : fmtNum(roundMetric(v, s.ex.metric))))),
+    columnStyles: { 0: { cellWidth: 48, halign: 'left', fontStyle: 'bold' } },
+    didParseCell: (d) => { if (d.column.index > 0) { const t = wk[d.column.index - 1].type; if (t !== 'build' && t !== 'test' && d.section === 'head') d.cell.styles.textColor = INK; if (t === 'deload') d.cell.styles.fillColor = [228, 232, 237]; if (t === 'reduced') d.cell.styles.fillColor = [252, 236, 210]; if (t === 'off') d.cell.styles.fillColor = [246, 214, 210]; if (t === 'test' && d.section === 'head') d.cell.styles.fillColor = ORANGE; } }
+  }));
+  let ry = doc.lastAutoTable.finalY + 6;
+  doc.setFontSize(8); doc.setTextColor(...MUTED); doc.text('D = deload (same load, ~30% less volume)   L = life event (minimum effective dose, hold loads)   Test = finish-line test week', M, ry); ry += 6;
+  doc.autoTable(Object.assign({}, tableBase, { startY: ry, head: [['Exercise', 'Progression steps: today to the finish line']], body: plan.series.map(s => [T(s.ex.name), T(s.steps.map(st => `Wk ${st.from}${st.to !== st.from ? '-' + st.to : ''}: ${st.desc}`).join('\n') + (s.reached ? '' : `\nAfter wk ${plan.W}: ${s.chain[s.chain.length - 1].desc}`))]), columnStyles: { 0: { cellWidth: 52, fontStyle: 'bold' } } }));
+  ry = doc.lastAutoTable.finalY + 6;
+  if ((S.ocms || []).length) {
+    const cps = plan.blocks.map(b => 'Week ' + b.end);
+    doc.autoTable(Object.assign({}, tableBase, { startY: ry, head: [['Outcome measure', 'Baseline', 'Finish-line target'].concat(cps)], body: S.ocms.map(o => [T(o.name), T(`${o.baseline} ${o.unit}`), T(`${o.target} ${o.unit}${o.better === 'higher' || o.better === 'lower' ? ` (${o.better} is better)` : ''}`)].concat(cps.map(() => ''))), columnStyles: { 0: { cellWidth: 58, fontStyle: 'bold' } } }));
+    ry = doc.lastAutoTable.finalY + 8;
+  }
+  if (ry > PH - 50) { doc.addPage(); header('Reference'); ry = 26; }
+  eyebrow('Pain traffic light: how pain responds as the movement is performed', M, ry);
+  const lights = [[[46, 139, 87], TRAFFIC[0]], [[209, 139, 0], TRAFFIC[1]], [[192, 57, 43], TRAFFIC[2]]].map(([c, t]) => [c, t[1], `${t[2]}. ${t[3]}`]);
+  lights.forEach((l, i) => { const yy = ry + 5 + i * 11; doc.setFillColor(...l[0]); doc.circle(M + 2.5, yy - 1.2, 2.2, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...INK); doc.text(l[1], M + 7, yy); doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED); doc.text(doc.splitTextToSize(T(l[2]), 118), M + 32, yy); });
+  eyebrow('Movement progression steps', 170, ry);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...INK);
+  STAGES.forEach((s, i) => doc.text(`${i + 1}. ${s}`, 170, ry + 5 + i * 4.8));
+
+  // footers
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED); doc.text('PACE Health  ·  Exercise Action Plan', M, PH - 6); doc.text(`Page ${i} of ${n}`, PW - M, PH - 6, { align: 'right' }); }
+  const blob = doc.output('blob');
+  await saveFile(`${slug()}-action-plan.pdf`, blob);
+}
+function pdfRoadmap(doc, plan, x0, y0, w) {
+  const W = plan.W, cw = w / W, X = n => x0 + (n - 1) * cw;
+  const INK = [21, 33, 47], MUTED = [91, 107, 124], ORANGE = [229, 116, 42];
+  doc.setDrawColor(...INK); doc.setLineWidth(0.5); doc.circle(x0 - 9, y0 + 13, 6.5, 'S');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...INK); doc.text('NOW', x0 - 9, y0 + 14.2, { align: 'center' });
+  const fx = x0 + w + 6; doc.setLineWidth(0.7); doc.line(fx, y0, fx, y0 + 26);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) if ((r + c) % 2 === 0) { doc.setFillColor(...INK); doc.rect(fx + 0.3 + c * 2.2, y0 + r * 2.2, 2.2, 2.2, 'F'); }
+  doc.setLineWidth(0.2); doc.rect(fx + 0.3, y0, 8.8, 6.6, 'S');
+  doc.setFontSize(7); doc.text('FINISH', fx + 4.6, y0 + 31, { align: 'center' });
+  plan.blocks.forEach((b, i) => {
+    const ad = ADAPT[b.focus], c = hexRgb(ad ? ad.color : '#888888');
+    doc.setFillColor(...tint(c, 0.82)); doc.setDrawColor(...c); doc.setLineWidth(0.4);
+    doc.roundedRect(X(b.start) + 0.5, y0, b.len * cw - 1, 11, 1.5, 1.5, 'FD');
+    doc.setTextColor(...INK); doc.setFont('helvetica', 'bold'); doc.setFontSize(b.len * cw > 40 ? 8 : 6.5);
+    doc.text(b.len * cw > 40 ? `Mesocycle ${i + 1}` : `M${i + 1}`, X(b.start) + 2.5, y0 + 4.6);
+    if (b.len * cw > 40) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...MUTED); doc.text(pdfSafe(`${ad ? ad.name : ''} · wk ${b.start}-${b.end}`), X(b.start) + 2.5, y0 + 8.8); }
+  });
+  plan.weeks.forEach(wk => {
+    const fill = { build: [238, 242, 247], deload: [210, 216, 223], reduced: [250, 222, 180], off: [240, 196, 190], test: ORANGE }[wk.type];
+    doc.setFillColor(...fill); doc.setDrawColor(217, 224, 232); doc.setLineWidth(0.2); doc.roundedRect(X(wk.n) + 0.4, y0 + 13, cw - 0.8, 8, 0.8, 0.8, 'FD');
+    const l = { deload: 'D', reduced: 'L', off: 'Off', test: 'T' }[wk.type];
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...(wk.type === 'test' ? [255, 255, 255] : INK));
+    if (l && cw > 4) doc.text(l, X(wk.n) + cw / 2, y0 + 18.2, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED);
+    const every = cw >= 6 ? 1 : cw >= 3 ? 2 : 4;
+    if ((wk.n - 1) % every === 0 || wk.n === W) doc.text(String(wk.n), X(wk.n) + cw / 2, y0 + 25, { align: 'center' });
+  });
+  doc.setFontSize(7); doc.setTextColor(...MUTED); doc.text('Week', x0, y0 + 30);
+  const leg = [[[238, 242, 247], 'Build'], [[210, 216, 223], 'Deload (70%)'], [[250, 222, 180], 'Life event (reduced)'], [[240, 196, 190], 'Week off'], [ORANGE, 'Finish-line test']];
+  let lx = x0 + 14; leg.forEach(([c, t]) => { doc.setFillColor(...c); doc.rect(lx, y0 + 27.6, 3, 3, 'F'); doc.text(t, lx + 4, y0 + 30); lx += 6 + doc.getTextWidth(t) + 6; });
+}
+function pdfBridge(doc, plan, x0, y0, w, h) {
+  const series = plan.series.filter(s => num(s.ex.target) > 0 && s.vals.some(v => v != null));
+  const MUTED = [91, 107, 124], LINE = [217, 224, 232], ORANGE = [229, 116, 42];
+  const L = 12, R = 62, pw = w - L - R, W = plan.W;
+  const pts = series.map(s => s.vals.map(v => v == null ? null : v / num(s.ex.target) * 100));
+  const maxY = Math.max(110, Math.ceil(Math.max(0, ...pts.flat().filter(v => v != null)) / 10) * 10);
+  const X = i => W === 1 ? x0 + L + pw / 2 : x0 + L + i / (W - 1) * pw, Y = p => y0 + h - Math.max(0, p) / maxY * h;
+  const half = W === 1 ? pw / 2 : pw / (W - 1) / 2;
+  plan.weeks.forEach((wk, i) => { if (wk.type === 'build' || wk.type === 'test') return; doc.setFillColor(...(wk.type === 'deload' ? [234, 237, 241] : wk.type === 'reduced' ? [253, 240, 220] : [249, 228, 225])); const a = Math.max(x0 + L, X(i) - half), bb = Math.min(x0 + L + pw, X(i) + half); doc.rect(a, y0, bb - a, h, 'F'); });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...MUTED); doc.setDrawColor(...LINE); doc.setLineWidth(0.2);
+  [0, 25, 50, 75, 100].forEach(g => { doc.line(x0 + L, Y(g), x0 + L + pw, Y(g)); doc.text(g + '%', x0 + L - 2, Y(g) + 1, { align: 'right' }); });
+  doc.setDrawColor(...ORANGE); doc.setLineWidth(0.6); doc.setLineDashPattern([2, 1.5], 0); doc.line(x0 + L, Y(100), x0 + L + pw, Y(100)); doc.setLineDashPattern([], 0);
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica', 'bold'); doc.text('Finish line', x0 + L + 2, Y(100) - 1.5);
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED);
+  const every = W <= 16 ? 1 : W <= 32 ? 2 : 4;
+  plan.weeks.forEach((wk, i) => { if (i % every === 0 || i === W - 1) doc.text(String(wk.n), X(i), y0 + h + 4, { align: 'center' }); });
+  const labels = [];
+  series.forEach((s, k) => {
+    const c = hexRgb(SERIES_COLORS[k % SERIES_COLORS.length]), p = pts[k];
+    doc.setDrawColor(...c); doc.setLineWidth(0.7);
+    for (let i = 1; i < p.length; i++) if (p[i - 1] != null && p[i] != null) doc.line(X(i - 1), Y(p[i - 1]), X(i), Y(p[i]));
+    doc.setFillColor(...c); plan.blocks.forEach(b => { if (p[b.end - 1] != null) doc.circle(X(b.end - 1), Y(p[b.end - 1]), 0.9, 'F'); });
+    let li = p.length - 1; while (li > 0 && p[li] == null) li--;
+    labels.push({ y: Y(p[li]), c, t: pdfSafe(`${trunc(s.ex.name, 26)} ${Math.round(p[li])}%`) });
+  });
+  labels.sort((a, b) => a.y - b.y); for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 4) labels[i].y = labels[i - 1].y + 4;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+  labels.forEach(l => { doc.setTextColor(...l.c); doc.text(l.t, x0 + L + pw + 3, l.y + 1); });
+}
+
+/* ---------- boot ---------- */
+renderAll();
+initCaps();
+
+
+</script>
+</body>
+</html>
